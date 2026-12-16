@@ -1,5 +1,7 @@
 # Mis sitios
 
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Strict-F472B6" alt="License: PolyForm Strict 1.0.0"></a>
+
 A lightweight personal app to save recommended places (vintage shops, restaurants, bars, cafés, workshops…) in lists and explore them on a map or as a list.
 
 I built it because I loved the original simplicity of list-based place apps like Hypelist and wanted a focused version for my own use: save a place in seconds, see what I have nearby, and jump to Google Maps when I want to go.
@@ -58,6 +60,23 @@ Geolocation requires HTTPS or `localhost`. The live version is hosted on GitHub 
 - Import of saved places from Google Maps
 - Photos per place
 
-## License
+## License and disclaimer
 
-Copyright © 2026 Victoria Carbonell Sánchez. All rights reserved. This code is published for viewing purposes only; see [LICENSE](LICENSE).
+Copyright © 2026 Victoria Carbonell Sánchez.
+
+This project is **source-available** under the
+[PolyForm Strict License 1.0.0](LICENSE). In short (the [license text](LICENSE) is what
+counts):
+
+- **You may** read the code and run it, unmodified, for a noncommercial purpose.
+- **You may not** sell it or use it commercially, share or distribute copies of it, or
+  modify it or publish works based on it.
+
+GitHub's terms let anyone view this public repository and fork it on GitHub; the
+license grants nothing beyond that. It is not an open-source license. To ask for any
+other use, [open an issue](https://github.com/victoriacarbonell/my-places/issues).
+
+Not affiliated with, endorsed by or sponsored by Google or Hypelist. "Google Maps" is a
+trademark of Google LLC, used here only to describe what the app links to. Map data
+© OpenStreetMap contributors; basemap tiles © CARTO. Leaflet, Photon and Nominatim are
+subject to their own licenses and terms of use.

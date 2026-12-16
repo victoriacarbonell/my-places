@@ -1,7 +1,7 @@
 /*!
  * Mis sitios — personal map of recommended places
- * Copyright (c) 2026 Victoria Carbonell Sánchez. All rights reserved.
- * See LICENSE for terms.
+ * Copyright (c) 2026 Victoria Carbonell Sánchez.
+ * Licensed under the PolyForm Strict License 1.0.0. See LICENSE.
  */
 (() => {
 'use strict';
