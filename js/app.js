@@ -51,10 +51,13 @@ function filtered(){
   return a;
 }
 
-/* ---------- Map (Leaflet + CARTO tiles) ---------- */
-const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+/* ---------- Map (Leaflet + OpenStreetMap tiles) ---------- */
 const map=L.map('map',{zoomControl:false}).setView([37.9922,-1.1307],13);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/'+(dark?'dark_all':'rastertiles/voyager')+'/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'}).addTo(map);
+// Standard OpenStreetMap tiles: no API key needed. Dark mode is a CSS filter on .osm-tiles.
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'osm-tiles',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+// Recompute the map size when the layout changes (rotation, Split View on iPad, etc.)
+addEventListener('resize',()=>map.invalidateSize());
+addEventListener('load',()=>map.invalidateSize());
 const layer=L.layerGroup().addTo(map);let meMk=null;
 function renderMap(){
   layer.clearLayers();

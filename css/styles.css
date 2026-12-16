@@ -4,7 +4,7 @@
  * Licensed under the PolyForm Strict License 1.0.0. See LICENSE.
  */
 :root{--bg:#fff;--ink:#141414;--mut:#6b6b70;--line:#ebebee;--soft:#f4f4f6;--acc:#E84C88;--star:#ffb400;--sh:0 8px 30px rgba(0,0,0,.14)}
-@media (prefers-color-scheme:dark){:root{--bg:#111316;--ink:#f3f3f5;--mut:#9c9ca4;--line:#2a2d33;--soft:#1c1f24;--sh:0 8px 30px rgba(0,0,0,.5)}}
+@media (prefers-color-scheme:dark){.osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}:root{--bg:#111316;--ink:#f3f3f5;--mut:#9c9ca4;--line:#2a2d33;--soft:#1c1f24;--sh:0 8px 30px rgba(0,0,0,.5)}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden}

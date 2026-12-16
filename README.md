@@ -22,7 +22,7 @@ I built it because I loved the original simplicity of list-based place apps like
 ## Tech stack
 
 - Vanilla JavaScript (ES2020), HTML and CSS: no framework and no build step.
-- [Leaflet](https://leafletjs.com/) for the map, with OpenStreetMap data and CARTO basemap tiles (light and dark themes).
+- [Leaflet](https://leafletjs.com/) for the map, with OpenStreetMap tiles (no API key; dark mode via a CSS filter).
 - Place search via [Photon](https://photon.komoot.io/) (OpenStreetMap), with Nominatim as a fallback.
 - `localStorage` for persistence; Geolocation API for "nearby".
 - Mobile-first layout with safe-area support for iPhone, and a web app manifest.
@@ -78,5 +78,5 @@ other use, [open an issue](https://github.com/victoriacarbonell/my-places/issues
 
 Not affiliated with, endorsed by or sponsored by Google or Hypelist. "Google Maps" is a
 trademark of Google LLC, used here only to describe what the app links to. Map data
-© OpenStreetMap contributors; basemap tiles © CARTO. Leaflet, Photon and Nominatim are
+© OpenStreetMap contributors. Leaflet, Photon and Nominatim are
 subject to their own licenses and terms of use.
