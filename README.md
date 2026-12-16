@@ -10,29 +10,30 @@ I built it because I loved the original simplicity of list-based place apps like
 
 ## Features
 
+- **Paste a Google Maps link and the rest fills itself.** The app reads the name and coordinates from the link (or finds the place by name when it is a short share link), then looks it up in OpenStreetMap to complete the address, city, region, country, website and category.
 - **Map and list views** with colour-coded pins per category; visited places are marked differently.
-- **Nearby**: centres the map on your location and sorts places by distance.
-- **Filters** by category, by list (e.g. "Murcia", "Brussels trip") and free-text search.
-- **Quick capture**: search by name or address, paste a Google Maps link (coordinates are parsed from the URL), drop a pin on the map, or use your current location.
+- **Opens where you are**: the map centres on your current location on launch.
+- **Categories as lists**: vintage shops, restaurants, bars, cafés, sweets, markets, workshops, museums, attractions, viewpoints, bookshops, nature, beaches, stays… and any you add.
+- **Filter or group by place**: filter by city, region or country, and group the list by city or by category.
 - **Place card** with 1–5 star rating, "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
-- **Customisable** lists and categories (name and colour).
 - **JSON backup**: export and import, so data can move between devices.
 - **Installable** on iOS/Android home screens as a web app.
 
 ## Tech stack
 
 - Vanilla JavaScript (ES2020), HTML and CSS: no framework and no build step.
-- [Leaflet](https://leafletjs.com/) for the map, with OpenStreetMap tiles (no API key; dark mode via a CSS filter).
-- Place search via [Photon](https://photon.komoot.io/) (OpenStreetMap), with Nominatim as a fallback.
+- [Leaflet](https://leafletjs.com/) with a [MapLibre GL](https://maplibre.org/) vector basemap: the [OpenFreeMap](https://openfreemap.org/) Positron style, with OpenStreetMap raster tiles as a fallback.
+- Geodata from OpenStreetMap: [Photon](https://photon.komoot.io/) for place search and [Nominatim](https://nominatim.org/) for addresses, websites and categories.
 - `localStorage` for persistence; Geolocation API for "nearby".
 - Mobile-first layout with safe-area support for iPhone, and a web app manifest.
 
 ## Design decisions
 
 - **No backend, no accounts.** Data stays on the device, which keeps the app fast, private and free to host. Export/import covers backups.
-- **OpenStreetMap instead of the Google Maps JavaScript API.** It avoids API keys and billing for a personal tool, while every place still links to Google Maps for reviews, opening hours and directions.
-- **Google Maps link parsing.** Pasting a full link extracts the place's coordinates (`!3d…!4d…`, `@lat,lng` or `q=lat,lng`) and its name, so saving a place found in Google Maps takes one paste.
-- **Safe rendering.** All user-entered text is escaped before being inserted into the DOM.
+- **OpenStreetMap instead of the Google Maps APIs.** It avoids API keys and billing for a personal tool, while every place still links to Google Maps for reviews, opening hours and directions.
+- **Autofill from a Google Maps link.** Full links carry coordinates (`!3d…!4d…`, `@lat,lng`); share-sheet short links do not, so the app uses the place name that comes with them and searches near you. OSM tags (`amenity=cafe`, `shop=second_hand`, `tourism=viewpoint`…) are mapped to categories, and only empty fields are filled.
+- **Polite use of free services.** Nominatim requests are kept to one per second, as its usage policy asks.
+- **Safe rendering.** All user-entered and fetched text is escaped before being inserted into the DOM.
 
 ## Project structure
 
@@ -78,5 +79,5 @@ other use, [open an issue](https://github.com/victoriacarbonell/my-places/issues
 
 Not affiliated with, endorsed by or sponsored by Google or Hypelist. "Google Maps" is a
 trademark of Google LLC, used here only to describe what the app links to. Map data
-© OpenStreetMap contributors. Leaflet, Photon and Nominatim are
-subject to their own licenses and terms of use.
+© OpenStreetMap contributors; basemap by OpenFreeMap and OpenMapTiles. Leaflet,
+MapLibre GL, Photon and Nominatim are subject to their own licenses and terms of use.
