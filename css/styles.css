@@ -155,3 +155,5 @@ label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 .hero.small.art span{font-size:60px}
 .thumb{flex:none;width:40px;height:40px;border-radius:12px;object-fit:cover}
 label.btn{cursor:pointer}
+.acct{display:grid;gap:2px;padding:12px 14px;border-radius:12px;background:var(--soft);margin-bottom:4px}
+.acct small{color:var(--mut);font-size:14px}

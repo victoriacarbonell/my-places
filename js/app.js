@@ -12,6 +12,7 @@
  *             lat, lng, created}]
  *   cats:   [{id, name, color, emoji}]   emoji is shown on map pins, the category list and cards
  *   catsV:  version of the category data already migrated
+ *   sync:   cloud bookkeeping (see "Cloud sync" below)
  * Photos live in IndexedDB (store 'photos', key = place id, value = JPEG data URL),
  * because localStorage is too small for images. They are kept in memory in PH.
  * UI state (view, filters, sort) is stored separately under UIKEY.
@@ -36,13 +37,33 @@ const DEF_CATS=[
   {id:'alojamiento',name:'Alojamientos',color:'#334155',emoji:'🛏️'},
   {id:'otro',name:'Otros',color:'#94a3b8',emoji:'📍'}];
 const PALETTE=['#e11d48','#7c3aed','#0d9488','#ca8a04','#9333ea','#16a34a','#dc2626','#0284c7','#d97706','#4d7c0f'];
-const fresh=()=>({places:[],cats:DEF_CATS.map(c=>({...c})),catsV:CATS_V});
+// Default categories start with updated=0 so that, on first sign-in, the user's cloud versions win.
+const fresh=()=>({places:[],cats:DEF_CATS.map(c=>({...c,updated:0})),catsV:CATS_V});
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 let D=load(KEY)||fresh();
 let U=Object.assign({view:'map',cat:'all',zone:'all',status:'all',sort:'recent',q:'',mapStyle:'soft',theme:'auto'},load(UIKEY)||{});
 let me=null,draft=null,picking=false,armed=null;
 
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('No se ha podido guardar')}};
+const SYNC0=()=>({owner:null,seen:{p:{},c:{}},pushed:{p:{},c:{}},ph:{},have:{},last:0});
+if(!D.sync)D.sync=SYNC0();
+// Content signature of a place or category, ignoring bookkeeping fields.
+const sig=o=>JSON.stringify(Object.keys(o).filter(k=>k!=='updated'&&k[0]!=='_').sort().map(k=>[k,o[k]]));
+// Stamps `updated` on whatever changed since the last save, so sync can resolve conflicts (last write wins).
+function stamp(){
+  const S=D.sync,now=Date.now();
+  D.cats.forEach((c,i)=>c.pos=i);
+  for(const [t,arr] of [['p',D.places],['c',D.cats]]){
+    const live=new Set();
+    for(const o of arr){
+      live.add(o.id);const prev=S.seen[t][o.id],s=sig(o);
+      if(prev===undefined){if(o.updated==null)o.updated=t==='p'?(o.created||0):0}
+      else if(prev!==s)o.updated=now;
+      S.seen[t][o.id]=s;
+    }
+    for(const id in S.seen[t])if(!live.has(id))delete S.seen[t][id];
+  }
+}
+function save(){stamp();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('No se ha podido guardar')}if(typeof scheduleSync==='function')scheduleSync()}
 const saveUI=()=>{try{localStorage.setItem(UIKEY,JSON.stringify(U))}catch(e){}};
 
 // Merge new default categories into existing data once, keeping "Otros" last.
@@ -479,7 +500,7 @@ function saveDraft(){
   ['city','region','country'].forEach(k=>p[k]=(p[k]||'').trim());
   if(p.id){const i=D.places.findIndex(x=>x.id===p.id);if(i>-1)D.places[i]=p}
   else{p.id=uid();p.created=Date.now();D.places.push(p)}
-  if(photo!==undefined)setPhoto(p.id,photo);
+  if(photo!==undefined){setPhoto(p.id,photo);p.photoV=photo?Date.now():0;D.sync.have[p.id]=p.photoV}
   save();closeSheet();renderAll();
   if(p.lat!=null&&U.view==='map')map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));
   toast(p.lat!=null?'Guardado':'Guardado sin ubicación: solo saldrá en la lista');
@@ -512,11 +533,128 @@ async function backfill(){
   if(todo.length)renderAll();
 }
 
+/* ---------- Cloud sync (Supabase) ----------
+ * Local-first: the app always reads and writes local data, then syncs in the background.
+ * Tables `places` and `categories` (one row per item, keyed by user_id + id) and the private
+ * `photos` bucket (<user_id>/<place_id>.jpg) are protected by Row Level Security: each user
+ * can only reach their own rows and files. See supabase/schema.sql.
+ * Sync = pull everything and merge by `updated` (last write wins), then push what differs
+ * from the last pushed version, with deletions sent as tombstones (deleted = true).
+ */
+const CFG=window.MIS_SITIOS_CONFIG||{};
+// `var` so save() can safely call scheduleSync() before this section has run.
+var sb=null,session=null,syncing=false,again=false,syncT=null,syncErr=false;
+try{if(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{flowType:'pkce',persistSession:true,detectSessionInUrl:true}})}catch(e){sb=null}
+const PLACE_COLS=['name','cat','rating','status','web','gmaps','source','notes','address','city','region','country','lat','lng'];
+const rowP=p=>{const r={user_id:session.user.id,id:p.id,photo_v:p.photoV||0,created:p.created||0,updated:p.updated||0,deleted:false};PLACE_COLS.forEach(k=>r[k]=p[k]??null);r.rating=p.rating||0;r.status=p.status||'want';r.name=p.name||'';return r};
+const placeFromRow=r=>{const p={id:r.id,photoV:+r.photo_v||0,created:+r.created||0,updated:+r.updated||0};PLACE_COLS.forEach(k=>p[k]=r[k]??(k==='lat'||k==='lng'?null:''));p.rating=r.rating||0;p.status=r.status||'want';return p};
+const rowC=(c,i)=>({user_id:session.user.id,id:c.id,name:c.name||'',color:c.color||'#94a3b8',emoji:c.emoji||'📍',position:i,updated:c.updated||0,deleted:false});
+const catFromRow=r=>({id:r.id,name:r.name,color:r.color,emoji:r.emoji||'📍',pos:r.position,updated:+r.updated||0});
+const photoPath=id=>`${session.user.id}/${id}.jpg`;
+const blobToDataURL=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
+
+async function pull(){
+  const S=D.sync;
+  const [{data:cats,error:e1},{data:places,error:e2}]=await Promise.all([sb.from('categories').select('*'),sb.from('places').select('*')]);
+  if(e1||e2)throw e1||e2;
+  let catsChanged=false;
+  for(const [t,rows,list,from] of [['c',cats,()=>D.cats,catFromRow],['p',places,()=>D.places,placeFromRow]]){
+    for(const r of rows){
+      const arr=list(),i=arr.findIndex(o=>o.id===r.id),local=i>-1?arr[i]:null;
+      if(local&&(local.updated||0)>(+r.updated||0))continue;           // local edit is newer: it will be pushed
+      if(!local&&S.pushed[t][r.id]&&!r.deleted)continue;               // deleted here, not pushed yet
+      if(r.deleted){if(local){arr.splice(i,1);if(t==='p'){PH.delete(r.id);photoDB.del(r.id).catch(()=>{})}}delete S.pushed[t][r.id];continue}
+      const o=from(r);if(i>-1)arr[i]=o;else arr.push(o);
+      S.seen[t][o.id]=S.pushed[t][o.id]=sig(o);if(t==='c')catsChanged=true;
+      if(t==='p'){S.ph[o.id]=o.photoV;if(!o.photoV&&PH.has(o.id)){PH.delete(o.id);photoDB.del(o.id).catch(()=>{});delete S.have[o.id]}}
+    }
+  }
+  if(catsChanged){D.cats.sort((a,b)=>(a.pos??1e9)-(b.pos??1e9));D.cats.forEach((c,i)=>{c.pos=i;S.seen.c[c.id]=sig(c)})}
+  // Download photos we do not have in their latest version.
+  for(const p of D.places)if(p.photoV&&S.have[p.id]!==p.photoV){
+    const {data,error}=await sb.storage.from('photos').download(photoPath(p.id));
+    if(!error&&data){await setPhoto(p.id,await blobToDataURL(data));S.have[p.id]=p.photoV}
+  }
+}
+async function push(){
+  const S=D.sync,now=Date.now();
+  // Photos first, so a row never points to a file that is not there yet.
+  for(const p of D.places){
+    const v=p.photoV||0;if((S.ph[p.id]||0)===v)continue;
+    if(v&&PH.has(p.id)){const blob=await (await fetch(PH.get(p.id))).blob();const {error}=await sb.storage.from('photos').upload(photoPath(p.id),blob,{upsert:true,contentType:'image/jpeg'});if(error)throw error}
+    else if(!v){await sb.storage.from('photos').remove([photoPath(p.id)])}
+    S.ph[p.id]=v;
+  }
+  for(const [t,table,arr,toRow] of [['c','categories',D.cats,rowC],['p','places',D.places,rowP]]){
+    const live=new Set(arr.map(o=>o.id));
+    const rows=arr.map((o,i)=>[o,i]).filter(([o])=>S.pushed[t][o.id]!==sig(o)).map(([o,i])=>toRow(o,i));
+    const gone=Object.keys(S.pushed[t]).filter(id=>!live.has(id));
+    const tomb=gone.map(id=>({user_id:session.user.id,id,deleted:true,updated:now}));
+    if(!rows.length&&!tomb.length)continue;
+    const {error}=await sb.from(table).upsert([...rows,...tomb],{onConflict:'user_id,id'});if(error)throw error;
+    arr.forEach(o=>S.pushed[t][o.id]=sig(o));
+    for(const id of gone){delete S.pushed[t][id];if(t==='p'&&S.ph[id]){await sb.storage.from('photos').remove([photoPath(id)]);delete S.ph[id]}}
+  }
+}
+async function sync(){
+  if(!sb||!session)return;
+  if(syncing){again=true;return}
+  syncing=true;
+  try{
+    await pull();await push();
+    D.sync.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
+    syncErr=false;renderAll();
+  }catch(e){if(!syncErr)toast('No se ha podido sincronizar. Lo reintentaré.');syncErr=true}
+  finally{syncing=false;if(again){again=false;scheduleSync()}}
+}
+function scheduleSync(){if(!sb||!session)return;clearTimeout(syncT);syncT=setTimeout(sync,1200)}
+async function onSession(s){
+  const was=session&&session.user.id;session=s;
+  if(!s)return;
+  if(D.sync.owner&&D.sync.owner!==s.user.id){  // another account used this device before: start clean
+    D=fresh();D.sync=SYNC0();PH.clear();await photoDB.clear().catch(()=>{});
+  }
+  D.sync.owner=s.user.id;
+  if(was!==s.user.id){renderAll();sync()}
+}
+async function signIn(){
+  const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+  if(error)toast('No se ha podido iniciar sesión');
+}
+async function signOut(){
+  try{await sb.auth.signOut()}catch(e){}
+  session=null;D=fresh();D.sync=SYNC0();PH.clear();await photoDB.clear().catch(()=>{});
+  try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
+  U.cat='all';U.zone='all';renderAll();closeSheet();toast('Sesión cerrada');
+}
+const ago=t=>{if(!t)return 'todavía no';const m=Math.round((Date.now()-t)/60000);return m<1?'ahora mismo':m<60?`hace ${m} min`:`hace ${Math.round(m/60)} h`};
+function accountHTML(){
+  if(!sb)return '<p class="hint" style="margin:0">La sincronización en la nube no está configurada en esta copia de la app.</p>';
+  if(!session)return `<p class="hint" style="margin:0 0 8px">Inicia sesión para guardar tus sitios en la nube: no se pierden si borras el navegador y los tienes en todos tus dispositivos.</p>
+    <button class="btn main" id="s-login" style="width:100%">Continuar con Google</button>`;
+  const u=session.user,name=u.user_metadata?.full_name||u.email;
+  return `<div class="acct"><b>${esc(name)}</b><small>${esc(u.email||'')}</small><small>Sincronizado ${esc(ago(D.sync.last))}</small></div>
+    <div class="row"><button class="btn" id="s-sync">Sincronizar ahora</button><button class="btn danger" id="s-logout">Cerrar sesión</button></div>`;
+}
+function wireAccount(s){
+  const li=s.querySelector('#s-login');if(li)li.onclick=signIn;
+  const sy=s.querySelector('#s-sync');if(sy)sy.onclick=async()=>{sy.textContent='Sincronizando…';await sync();openSettings()};
+  const lo=s.querySelector('#s-logout');if(lo)lo.onclick=()=>{if(armed!=='out'){armed='out';lo.textContent='¿Seguro? Toca otra vez';toast('Se borrarán los datos de este dispositivo; siguen en tu cuenta',4000);return}signOut()};
+}
+if(sb){
+  sb.auth.onAuthStateChange((ev,s)=>{onSession(s);if(s&&/[?&]code=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)});
+  sb.auth.getSession().then(({data})=>onSession(data.session)).catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSync()});
+  addEventListener('online',scheduleSync);
+}
+
 /* ---------- Settings: categories, backup ---------- */
 function openSettings(){
   openSheet(`
     <h2>Ajustes</h2>
-    <p class="sub">${D.places.length} ${D.places.length===1?'sitio guardado':'sitios guardados'} en este dispositivo.</p>
+    <p class="sub">${D.places.length} ${D.places.length===1?'sitio guardado':'sitios guardados'}.</p>
+    <h3>Cuenta</h3>
+    ${accountHTML()}
     <h3>Tipos de sitio (tus listas)</h3>
     <div>${D.cats.map((c,i)=>`<div class="mng erow"><button class="ebtn" data-ci="${i}" data-v="${esc(emo(c))}" aria-label="Cambiar emoji">${esc(emo(c))}</button><input type="color" data-cc="${i}" value="${esc(c.color)}" aria-label="Color"><input data-cn="${i}" value="${esc(c.name)}" aria-label="Nombre del tipo"><button class="x" data-dc="${i}" aria-label="Borrar tipo">×</button></div>`).join('')}</div>
     <div class="row erow"><button class="ebtn" id="s-newe" data-v="📍" aria-label="Elegir emoji">📍</button><input id="s-newc" placeholder="Nuevo tipo (ej. Floristerías)"><button class="btn" id="s-addc" style="flex:none">Añadir</button></div>
@@ -526,10 +664,11 @@ function openSettings(){
     <h3>Estilo del mapa</h3>
     <div class="tog" id="s-style">${Object.entries(MAP_STYLES).map(([k,[t]])=>`<button data-st="${k}" class="${U.mapStyle===k?'on':''}">${t}</button>`).join('')}</div>
     <h3>Copia de seguridad</h3>
-    <p class="hint" style="margin:0 0 8px">Tus sitios viven en este navegador. Descarga una copia de vez en cuando o para pasarlos a otro dispositivo.</p>
+    <p class="hint" style="margin:0 0 8px">${session?'Tus sitios ya se guardan en la nube. Esta copia es un extra.':'Sin cuenta, tus sitios solo viven en este navegador. Descarga una copia de vez en cuando.'}</p>
     <div class="row"><button class="btn main" id="s-exp">Descargar copia</button><button class="btn" id="s-imp">Importar copia</button></div>
-    <div class="row"><button class="btn" id="s-copy">Copiar como texto</button><button class="btn danger" id="s-wipe">Borrar todo</button></div>`);
+    <div class="row"><button class="btn" id="s-copy">Copiar como texto</button><button class="btn danger" id="s-wipe">Borrar todos los sitios</button></div>`);
   const s=$('#sheet');
+  wireAccount(s);
   s.querySelectorAll('#s-theme button').forEach(b=>b.onclick=()=>{U.theme=b.dataset.th;saveUI();applyTheme();s.querySelectorAll('#s-theme button').forEach(x=>x.classList.toggle('on',x===b))});
   s.querySelectorAll('#s-style button').forEach(b=>b.onclick=()=>{setMapStyle(b.dataset.st);s.querySelectorAll('#s-style button').forEach(x=>x.classList.toggle('on',x===b))});
   s.querySelectorAll('[data-cn]').forEach(el=>el.onchange=()=>{const v=el.value.trim();if(v){const c=D.cats[+el.dataset.cn];c.name=v;save();renderAll()}});
@@ -542,15 +681,16 @@ function openSettings(){
   $('#s-exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...D,photos:Object.fromEntries(PH)},null,2)],{type:'application/json'}));a.download=`mis-sitios-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
   $('#s-imp').onclick=()=>$('#impFile').click();
   $('#s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));toast('Copiado. Pégalo en una nota para guardarlo')}catch(e){toast('No se ha podido copiar')}};
-  const w=$('#s-wipe');w.onclick=()=>{if(armed!=='wipe'){armed='wipe';w.textContent='¿Seguro? Toca otra vez';return}D=fresh();save();PH.clear();photoDB.clear().catch(()=>{});U.cat='all';U.zone='all';renderAll();closeSheet();toast('Todo borrado')};
+  const w=$('#s-wipe');w.onclick=()=>{if(armed!=='wipe'){armed='wipe';w.textContent='¿Seguro? Toca otra vez';return}D.places=[];save();PH.clear();photoDB.clear().catch(()=>{});U.cat='all';U.zone='all';renderAll();closeSheet();toast('Sitios borrados')};
 }
 $('#impFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const j=JSON.parse(await f.text());if(!Array.isArray(j.places))throw 0;
     const ids=new Map(D.places.map((p,i)=>[p.id,i]));
-    j.places.forEach(p=>{if(!p||!p.name)return;if(!p.id)p.id=uid();delete p.lists;ids.has(p.id)?D.places[ids.get(p.id)]=p:D.places.push(p)});
+    j.places.forEach(p=>{if(!p||!p.name)return;if(!p.id)p.id=uid();delete p.lists;if(!j.photos?.[p.id])p.photoV=0;ids.has(p.id)?D.places[ids.get(p.id)]=p:D.places.push(p)});
     (j.cats||[]).forEach(c=>{if(c&&c.id&&!D.cats.some(x=>x.id===c.id))D.cats.push(c)});
-    for(const [k,v] of Object.entries(j.photos||{}))if(typeof v==='string'&&v.startsWith('data:image/'))await setPhoto(k,v);
+    for(const [k,v] of Object.entries(j.photos||{}))if(typeof v==='string'&&v.startsWith('data:image/')){
+      await setPhoto(k,v);const p=D.places.find(x=>x.id===k);if(p){if(!p.photoV)p.photoV=Date.now();D.sync.have[k]=p.photoV}}
     save();renderAll();fitAll();closeSheet();toast(`Importados ${j.places.length} sitios`);backfill();
   }catch(err){toast('Ese archivo no es una copia válida')}
 };
@@ -574,7 +714,11 @@ addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
 // Boot: show saved places, then centre the map on where you are (falls back to your places).
 applySide();renderAll();setView(U.view);
-photoDB.loadAll().then(()=>{if(PH.size)renderList()}).catch(()=>{});
+photoDB.loadAll().then(()=>{
+  // Photos saved before cloud sync existed get a version so they are uploaded too.
+  let ch=false;for(const p of D.places)if(PH.has(p.id)&&!p.photoV){p.photoV=p.created||1;D.sync.have[p.id]=p.photoV;ch=true}
+  if(ch)save();if(PH.size)renderList();
+}).catch(()=>{});
 locate(()=>{map.setView([me.lat,me.lng],14);renderList()},true,fitAll);
 backfill();
 })();

@@ -20,7 +20,8 @@ I built it because I loved the original simplicity of list-based place apps like
 - **Emoji categories**: each category has its own emoji and colour on pins and cards, editable from the settings. Categories are picked from a foldable sidebar on tablets and desktop, or a menu on phones.
 - **Light, dark or automatic theme**, and three map styles: soft colour (default), grey and full colour.
 - **Place card** with 1–5 star rating, "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
-- **JSON backup**: export and import, so data can move between devices.
+- **Cloud sync with Google sign-in** (optional): places, categories and photos are saved to Supabase and synced across devices; each user only sees their own data. Without an account the app works fully offline on the device.
+- **JSON backup**: export and import, as an extra safety copy.
 - **Installable** on iOS/Android home screens as a web app.
 
 ## Tech stack
@@ -28,12 +29,15 @@ I built it because I loved the original simplicity of list-based place apps like
 - Vanilla JavaScript (ES2020), HTML and CSS: no framework and no build step.
 - [Leaflet](https://leafletjs.com/) with a [MapLibre GL](https://maplibre.org/) vector basemap: [OpenFreeMap](https://openfreemap.org/) styles (Positron recoloured at runtime, or Liberty), with OpenStreetMap raster tiles as a fallback.
 - Geodata from OpenStreetMap: [Photon](https://photon.komoot.io/) for place search and [Nominatim](https://nominatim.org/) for addresses, websites and categories.
-- `localStorage` for data and IndexedDB for photos; Geolocation API for "nearby".
+- [Supabase](https://supabase.com/) for sign-in (Google), Postgres and file storage, with Row Level Security.
+- `localStorage` for data and IndexedDB for photos (local-first cache); Geolocation API for "nearby".
 - Mobile-first layout with safe-area support for iPhone, and a web app manifest.
 
 ## Design decisions
 
-- **No backend, no accounts.** Data stays on the device, which keeps the app fast, private and free to host. Export/import covers backups.
+- **Local-first with optional cloud sync.** The app reads and writes local data and syncs in the background, so it is fast and works offline. Sync pulls everything, merges by an `updated` timestamp (last write wins) and pushes only what changed, with deletions sent as tombstones. Photos are versioned and stored in a private bucket.
+- **Security in the database, not the client.** The Supabase publishable key ships with the app by design; every table and the photos bucket are locked down with Row Level Security so each user can only reach their own rows and files ([`supabase/schema.sql`](supabase/schema.sql)).
+- **Static hosting.** No server code: the app is served by GitHub Pages and talks to Supabase directly.
 - **OpenStreetMap instead of the Google Maps APIs.** It avoids API keys and billing for a personal tool, while every place still links to Google Maps for reviews, opening hours and directions.
 - **Autofill from a Google Maps link.** Full links carry coordinates (`!3d…!4d…`, `@lat,lng`); share-sheet short links do not, so the app uses the place name that comes with them and searches near you. OSM tags (`amenity=cafe`, `shop=second_hand`, `tourism=viewpoint`…) are mapped to categories, and only empty fields are filled.
 - **Polite use of free services.** Nominatim requests are kept to one per second, as its usage policy asks.
@@ -44,7 +48,9 @@ I built it because I loved the original simplicity of list-based place apps like
 ```
 index.html            App shell
 css/styles.css        Styles (light and dark themes)
-js/app.js             App logic: data model, map, views, forms, search, backup
+js/app.js             App logic: data model, map, views, forms, search, sync, backup
+js/config.js          Supabase project URL and publishable key (empty = local-only)
+supabase/schema.sql   Tables, Row Level Security policies and photo storage
 manifest.webmanifest  Web app manifest
 assets/               App icons
 ```
@@ -59,11 +65,17 @@ python3 -m http.server 8000
 
 Geolocation requires HTTPS or `localhost`. The live version is hosted on GitHub Pages.
 
+## Cloud setup
+
+1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in its SQL editor.
+2. Enable the Google provider in Authentication, with an OAuth client from Google Cloud whose redirect URI is `https://<project>.supabase.co/auth/v1/callback`.
+3. Add the app's URL to Authentication → URL Configuration (Site URL and Redirect URLs).
+4. Put the project URL and publishable key in [`js/config.js`](js/config.js).
+
 ## Roadmap
 
-- Optional sync between devices
+- Share a category with friends
 - Import of saved places from Google Maps
-- Photos per place
 
 ## License and disclaimer
 
