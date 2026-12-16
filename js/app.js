@@ -97,7 +97,8 @@ const emojiGrid=()=>`<div class="egrid" hidden><div class="eg">${EMOJIS.map(e=>`
 function wireEmoji(root,onPick){
   const g=root.querySelector('.egrid');let cur=null;
   const pick=v=>{if(!cur||!v)return;cur.textContent=v;cur.dataset.v=v;g.hidden=true;onPick&&onPick(cur,v)};
-  root.querySelectorAll('.ebtn').forEach(b=>b.onclick=()=>{if(cur===b&&!g.hidden){g.hidden=true;return}cur=b;b.closest('.erow').after(g);g.hidden=false});
+  root.querySelectorAll('.ebtn').forEach(b=>b.onclick=()=>{if(cur===b&&!g.hidden){g.hidden=true;return}cur=b;b.closest('.erow').after(g);g.hidden=false;
+    requestAnimationFrame(()=>g.scrollIntoView({block:'nearest',behavior:'smooth'}))});
   g.querySelector('.eg').onclick=e=>{const x=e.target.closest('[data-e]');if(x)pick(x.dataset.e)};
   const inp=g.querySelector('input');inp.onchange=()=>{pick(firstChar(inp.value));inp.value=''};
 }
@@ -240,10 +241,13 @@ function renderCats(){
 }
 function openCats(adding){
   openSheet(`<h2>Tipos</h2><p class="sub">Elige qué tipo de sitios quieres ver.</p><ul class="clist">${catListHTML()}${addTile}</ul>
-    <div class="row erow" id="c-box"${adding?'':' hidden'}><button type="button" class="ebtn" id="c-emo" data-v="📍" aria-label="Elegir emoji">📍</button><input id="c-name" placeholder="Nombre del tipo nuevo" autocomplete="off"><button type="button" class="btn main" id="c-make" style="flex:none">Crear</button></div>
+    <div id="c-box" hidden><p class="hint" style="margin:14px 0 6px">Toca el emoji para cambiarlo.</p>
+    <div class="row erow" style="margin-top:0"><button type="button" class="ebtn" id="c-emo" data-v="📍" aria-label="Elegir emoji">📍</button><input id="c-name" placeholder="Nombre del tipo nuevo" autocomplete="off"><button type="button" class="btn main" id="c-make" style="flex:none">Crear</button><button type="button" class="x" id="c-cancel" aria-label="Cancelar">×</button></div></div>
     ${emojiGrid()}`);
   const s=$('#sheet');wireEmoji(s);
-  const open=()=>{$('#c-box').hidden=false;$('#c-name').focus();$('#c-box').scrollIntoView({block:'nearest'})};
+  const tile=s.querySelector('.clist [data-add]').parentElement;
+  const open=()=>{tile.hidden=true;$('#c-box').hidden=false;requestAnimationFrame(()=>$('#c-box').scrollIntoView({block:'nearest',behavior:'smooth'}))};
+  $('#c-cancel').onclick=()=>{$('#c-box').hidden=true;s.querySelector('.egrid').hidden=true;tile.hidden=false;$('#c-name').value=''};
   s.querySelector('.clist').onclick=e=>{
     if(e.target.closest('[data-add]')){open();return}
     const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;closeSheet();renderAll();if(U.view==='map')fitAll()};
@@ -713,7 +717,7 @@ $('#impFile').onchange=async e=>{
 
 /* ---------- Event wiring & boot ---------- */
 $('#sideList').onclick=e=>{if(e.target.closest('[data-add]')){openCats(true);return}const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;renderAll();if(U.view==='map')fitAll()};
-$('#catBtn').onclick=openCats;
+$('#catBtn').onclick=()=>openCats();  // not openCats directly: the click event would count as "adding"
 $('#sideClose').onclick=()=>{U.side='off';saveUI();applySide()};
 $('#sideOpen').onclick=()=>{U.side='on';saveUI();applySide()};
 $('#zoneSel').onchange=e=>{U.zone=e.target.value;renderAll();if(U.view==='map')fitAll()};
