@@ -157,3 +157,6 @@ label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 label.btn{cursor:pointer}
 .acct{display:grid;gap:2px;padding:12px 14px;border-radius:12px;background:var(--soft);margin-bottom:4px}
 .acct small{color:var(--mut);font-size:14px}
+.clist .addcat{border:1.5px dashed var(--line);color:var(--mut)}
+.clist .addcat .e{background:var(--soft);font-weight:700}
+#sheet #c-box{margin-top:12px}

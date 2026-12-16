@@ -223,17 +223,34 @@ function catListHTML(){
   return [{id:'all',name:'Todos los tipos',emoji:'✨',color:'#888'},...D.cats].map(c=>{const k=n(c.id);
     return `<li><button data-cat="${esc(c.id)}" class="${U.cat===c.id?'on':''}${k||c.id==='all'?'':' zero'}" style="--c:${esc(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`}).join('');
 }
+const addTile='<li><button class="addcat" data-add="1"><span class="e">＋</span>Nuevo tipo</button></li>';
+// Creates a category (kept before "Otros") or returns the existing one with that name.
+function addCat(name,emoji){
+  const ex=D.cats.find(c=>c.name.toLowerCase()===name.toLowerCase());if(ex)return ex;
+  const c={id:uid(),name,color:nextColor(),emoji:emoji||'📍'};
+  const o=D.cats.findIndex(x=>x.id==='otro');D.cats.splice(o>-1?o:D.cats.length,0,c);save();renderAll();return c;
+}
 function renderCats(){
   if(U.cat!=='all'&&!D.cats.some(c=>c.id===U.cat))U.cat='all';
-  $('#sideList').innerHTML=catListHTML();
+  $('#sideList').innerHTML=catListHTML()+addTile;
   const c=U.cat==='all'?null:cat(U.cat),b=$('#catBtn');
   b.innerHTML=c?`${esc(emo(c))} <span>${esc(c.name)}</span>`:'<span>Todos los tipos</span>';
   b.classList.toggle('on',!!c);
   $('#sideOpen').textContent=(c?emo(c)+' '+c.name:'Tipos')+' »';
 }
-function openCats(){
-  openSheet(`<h2>Tipos</h2><p class="sub">Elige qué tipo de sitios quieres ver.</p><ul class="clist">${catListHTML()}</ul>`);
-  $('#sheet .clist').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;closeSheet();renderAll();if(U.view==='map')fitAll()};
+function openCats(adding){
+  openSheet(`<h2>Tipos</h2><p class="sub">Elige qué tipo de sitios quieres ver.</p><ul class="clist">${catListHTML()}${addTile}</ul>
+    <div class="row erow" id="c-box"${adding?'':' hidden'}><button type="button" class="ebtn" id="c-emo" data-v="📍" aria-label="Elegir emoji">📍</button><input id="c-name" placeholder="Nombre del tipo nuevo" autocomplete="off"><button type="button" class="btn main" id="c-make" style="flex:none">Crear</button></div>
+    ${emojiGrid()}`);
+  const s=$('#sheet');wireEmoji(s);
+  const open=()=>{$('#c-box').hidden=false;$('#c-name').focus();$('#c-box').scrollIntoView({block:'nearest'})};
+  s.querySelector('.clist').onclick=e=>{
+    if(e.target.closest('[data-add]')){open();return}
+    const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;closeSheet();renderAll();if(U.view==='map')fitAll()};
+  const make=()=>{const v=$('#c-name').value.trim();if(!v){$('#c-name').focus();return}
+    const c=addCat(v,$('#c-emo').dataset.v);toast('Tipo “'+c.name+'” creado');openCats()};
+  $('#c-make').onclick=make;$('#c-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();make()}});
+  if(adding)open();
 }
 function renderZoneSel(){
   const z={};ZONES.forEach(([k])=>z[k]=new Set(D.places.map(p=>p[k]).filter(Boolean)));
@@ -477,8 +494,7 @@ function openForm(keep){
   wireEmoji(s);
   $('#f-newcat').onclick=()=>{$('#f-catbox').hidden=false;$('#f-catname').focus()};
   $('#f-catadd').onclick=()=>{const v=$('#f-catname').value.trim();if(!v)return;
-    const ex=D.cats.find(c=>c.name.toLowerCase()===v.toLowerCase());
-    const c=ex||{id:uid(),name:v,color:nextColor(),emoji:$('#f-cate').dataset.v||'📍'};if(!ex){D.cats.splice(Math.max(0,D.cats.length-1),0,c);save();renderAll()}
+    const c=addCat(v,$('#f-cate').dataset.v);
     draft.cat=c.id;draft._catAuto=false;openForm(true);toast('Tipo “'+v+'” creado')};
   s.querySelectorAll('#f-rate button').forEach(b=>b.onclick=()=>{const r=+b.dataset.r;draft.rating=draft.rating===r?0:r;s.querySelectorAll('#f-rate button').forEach(x=>x.classList.toggle('f',+x.dataset.r<=draft.rating))});
   s.querySelectorAll('#f-status button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.status;s.querySelectorAll('#f-status button').forEach(x=>x.classList.toggle('on',x===b))});
@@ -677,7 +693,7 @@ function openSettings(){
   s.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{if(D.cats.length<2){toast('Necesitas al menos un tipo');return}
     const c=D.cats[+b.dataset.dc];if(armed!=='c'+c.id){armed='c'+c.id;b.textContent='?';toast('Toca otra vez: sus sitios pasarán a otro tipo');return}
     D.cats=D.cats.filter(x=>x.id!==c.id);const to=(D.cats.find(x=>x.id==='otro')||D.cats[0]).id;D.places.forEach(p=>{if(p.cat===c.id)p.cat=to});if(U.cat===c.id)U.cat='all';save();renderAll();openSettings()});
-  $('#s-addc').onclick=()=>{const v=$('#s-newc').value.trim();if(!v)return;D.cats.splice(Math.max(0,D.cats.length-1),0,{id:uid(),name:v,color:nextColor(),emoji:$('#s-newe').dataset.v||'📍'});save();renderAll();openSettings()};
+  $('#s-addc').onclick=()=>{const v=$('#s-newc').value.trim();if(!v)return;addCat(v,$('#s-newe').dataset.v);openSettings()};
   $('#s-exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...D,photos:Object.fromEntries(PH)},null,2)],{type:'application/json'}));a.download=`mis-sitios-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
   $('#s-imp').onclick=()=>$('#impFile').click();
   $('#s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));toast('Copiado. Pégalo en una nota para guardarlo')}catch(e){toast('No se ha podido copiar')}};
@@ -696,7 +712,7 @@ $('#impFile').onchange=async e=>{
 };
 
 /* ---------- Event wiring & boot ---------- */
-$('#sideList').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;renderAll();if(U.view==='map')fitAll()};
+$('#sideList').onclick=e=>{if(e.target.closest('[data-add]')){openCats(true);return}const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;renderAll();if(U.view==='map')fitAll()};
 $('#catBtn').onclick=openCats;
 $('#sideClose').onclick=()=>{U.side='off';saveUI();applySide()};
 $('#sideOpen').onclick=()=>{U.side='on';saveUI();applySide()};
