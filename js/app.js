@@ -8,36 +8,38 @@
 
 /* Data model (persisted in localStorage under KEY):
  *   places: [{id, name, cat, rating 0-5, status 'want'|'been',
- *             web, gmaps, notes, address, city, region, country,
+ *             web, gmaps, source (reel/TikTok where it was found), notes, address, city, region, country,
  *             lat, lng, created}]
- *   cats:   [{id, name, color, ic?}]   ic = short label shown on map pins
- *   catsV:  version of the default category set already merged in
+ *   cats:   [{id, name, color, emoji}]   emoji is shown on map pins, the category list and cards
+ *   catsV:  version of the category data already migrated
+ * Photos live in IndexedDB (store 'photos', key = place id, value = JPEG data URL),
+ * because localStorage is too small for images. They are kept in memory in PH.
  * UI state (view, filters, sort) is stored separately under UIKEY.
  */
 const $=s=>document.querySelector(s);
-const KEY='mis-sitios-v1',UIKEY='mis-sitios-ui-v1',CATS_V=2;
+const KEY='mis-sitios-v1',UIKEY='mis-sitios-ui-v1',CATS_V=3;
 const DEF_CATS=[
-  {id:'vintage',name:'Tiendas vintage',color:'#8b5cf6',ic:'V'},
-  {id:'tienda',name:'Otras tiendas',color:'#c026d3',ic:'T'},
-  {id:'rest',name:'Restaurantes',color:'#ef4444',ic:'R'},
-  {id:'bar',name:'Bares',color:'#db2777',ic:'B'},
-  {id:'cafe',name:'Cafeterías',color:'#a16207',ic:'C'},
-  {id:'dulces',name:'Dulces y heladerías',color:'#f472b6',ic:'D'},
-  {id:'mercadillo',name:'Mercadillos',color:'#f59e0b',ic:'Me'},
-  {id:'taller',name:'Talleres',color:'#059669',ic:'Ta'},
-  {id:'museo',name:'Museos y cultura',color:'#4338ca',ic:'Mu'},
-  {id:'atraccion',name:'Atracciones',color:'#2563eb',ic:'A'},
-  {id:'mirador',name:'Miradores',color:'#0891b2',ic:'Mi'},
-  {id:'libreria',name:'Librerías',color:'#78716c',ic:'L'},
-  {id:'naturaleza',name:'Naturaleza',color:'#65a30d',ic:'N'},
-  {id:'playa',name:'Playas',color:'#38bdf8',ic:'P'},
-  {id:'alojamiento',name:'Alojamientos',color:'#334155',ic:'Al'},
-  {id:'otro',name:'Otros',color:'#94a3b8',ic:'O'}];
+  {id:'vintage',name:'Tiendas vintage',color:'#8b5cf6',emoji:'👗'},
+  {id:'tienda',name:'Otras tiendas',color:'#c026d3',emoji:'🛍️'},
+  {id:'rest',name:'Restaurantes',color:'#ef4444',emoji:'🍽️'},
+  {id:'bar',name:'Bares',color:'#db2777',emoji:'🍸'},
+  {id:'cafe',name:'Cafeterías',color:'#a16207',emoji:'☕'},
+  {id:'dulces',name:'Dulces y heladerías',color:'#f472b6',emoji:'🍦'},
+  {id:'mercadillo',name:'Mercadillos',color:'#f59e0b',emoji:'🧺'},
+  {id:'taller',name:'Talleres',color:'#059669',emoji:'🎨'},
+  {id:'museo',name:'Museos y cultura',color:'#4338ca',emoji:'🏛️'},
+  {id:'atraccion',name:'Atracciones',color:'#2563eb',emoji:'🎡'},
+  {id:'mirador',name:'Miradores',color:'#0891b2',emoji:'🌅'},
+  {id:'libreria',name:'Librerías',color:'#78716c',emoji:'📚'},
+  {id:'naturaleza',name:'Naturaleza',color:'#65a30d',emoji:'🌳'},
+  {id:'playa',name:'Playas',color:'#38bdf8',emoji:'🏖️'},
+  {id:'alojamiento',name:'Alojamientos',color:'#334155',emoji:'🛏️'},
+  {id:'otro',name:'Otros',color:'#94a3b8',emoji:'📍'}];
 const PALETTE=['#e11d48','#7c3aed','#0d9488','#ca8a04','#9333ea','#16a34a','#dc2626','#0284c7','#d97706','#4d7c0f'];
 const fresh=()=>({places:[],cats:DEF_CATS.map(c=>({...c})),catsV:CATS_V});
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 let D=load(KEY)||fresh();
-let U=Object.assign({view:'map',cat:'all',zone:'all',status:'all',sort:'recent',q:''},load(UIKEY)||{});
+let U=Object.assign({view:'map',cat:'all',zone:'all',status:'all',sort:'recent',q:'',mapStyle:'soft',theme:'auto'},load(UIKEY)||{});
 let me=null,draft=null,picking=false,armed=null;
 
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('No se ha podido guardar')}};
@@ -45,10 +47,18 @@ const saveUI=()=>{try{localStorage.setItem(UIKEY,JSON.stringify(U))}catch(e){}};
 
 // Merge new default categories into existing data once, keeping "Otros" last.
 if((D.catsV||1)<CATS_V){
-  DEF_CATS.forEach(c=>{if(!D.cats.some(x=>x.id===c.id))D.cats.push({...c})});
-  const o=D.cats.findIndex(c=>c.id==='otro');if(o>-1)D.cats.push(D.cats.splice(o,1)[0]);
+  if((D.catsV||1)<2){  // v2: new default categories
+    DEF_CATS.forEach(c=>{if(!D.cats.some(x=>x.id===c.id))D.cats.push({...c})});
+    const o=D.cats.findIndex(c=>c.id==='otro');if(o>-1)D.cats.push(D.cats.splice(o,1)[0]);
+  }
+  // v3: emojis instead of letters
+  D.cats.forEach(c=>{if(!c.emoji)c.emoji=(DEF_CATS.find(d=>d.id===c.id)||{}).emoji||'📍';delete c.ic});
   D.catsV=CATS_V;save();
 }
+
+// Appearance: 'auto' follows the device; 'light'/'dark' are forced via data-theme on <html>.
+function applyTheme(){const t=U.theme;if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme();
 
 // Categories act as the lists; the old free-form lists (e.g. by city) are dropped.
 if(D.lists){delete D.lists;D.places.forEach(p=>delete p.lists);save()}
@@ -57,16 +67,55 @@ delete U.list;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const cat=id=>D.cats.find(c=>c.id===id)||{name:'Sin categoría',color:'#94a3b8'};
-const pinLabel=c=>c.ic||(DEF_CATS.find(d=>d.id===c.id)||{}).ic||(c.name||'?')[0];
+const emo=c=>c.emoji||'📍';
+const EMOJIS=['📍','⭐','❤️','✨','🛍️','👗','🧥','👟','💍','🕶️','🪴','💐','🍽️','🍕','🍣','🍜','🌮','🍔','🥐','🥗','🍷','🍺','🍸','🍹','☕','🧋','🍦','🍰','🧁','🍫','🧺','🎨','🧶','🏺','📷','🎭','🎬','🎵','🏛️','⛪','🎡','🎢','🌅','📚','🌳','⛰️','🏖️','🏊','🧘','💆','🛏️','🐶'];
+// First user-perceived character, so "🏳️‍🌈" or "👍🏽" count as one emoji.
+const firstChar=s=>{s=(s||'').trim();if(!s)return '';try{return [...new Intl.Segmenter().segment(s)][0].segment}catch(e){return [...s][0]}};
+const emojiGrid=()=>`<div class="egrid" hidden><div class="eg">${EMOJIS.map(e=>`<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div><input placeholder="O escribe otro con el teclado de emojis" aria-label="Otro emoji"></div>`;
+// Emoji buttons (.ebtn inside an .erow) open the shared grid under their row.
+function wireEmoji(root,onPick){
+  const g=root.querySelector('.egrid');let cur=null;
+  const pick=v=>{if(!cur||!v)return;cur.textContent=v;cur.dataset.v=v;g.hidden=true;onPick&&onPick(cur,v)};
+  root.querySelectorAll('.ebtn').forEach(b=>b.onclick=()=>{if(cur===b&&!g.hidden){g.hidden=true;return}cur=b;b.closest('.erow').after(g);g.hidden=false});
+  g.querySelector('.eg').onclick=e=>{const x=e.target.closest('[data-e]');if(x)pick(x.dataset.e)};
+  const inp=g.querySelector('input');inp.onchange=()=>{pick(firstChar(inp.value));inp.value=''};
+}
 const nextColor=()=>PALETTE.find(p=>!D.cats.some(c=>c.color.toLowerCase()===p))||PALETTE[D.cats.length%PALETTE.length];
 const okUrl=u=>/^https?:\/\//i.test(u||'')?u:(u?'https://'+u:'');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- Photos (IndexedDB) ---------- */
+const PH=new Map();
+const photoDB=(()=>{
+  let dbp=null;
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('mis-sitios',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const run=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('photos',mode),r=fn(t.objectStore('photos'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})};
+  return {
+    set:(k,v)=>run('readwrite',s=>s.put(v,k)),
+    del:k=>run('readwrite',s=>s.delete(k)),
+    clear:()=>run('readwrite',s=>s.clear()),
+    async loadAll(){const keys=await run('readonly',s=>s.getAllKeys()),vals=await run('readonly',s=>s.getAll());keys.forEach((k,i)=>PH.set(k,vals[i]))}
+  };
+})();
+async function setPhoto(id,url){try{if(url){PH.set(id,url);await photoDB.set(id,url)}else{PH.delete(id);await photoDB.del(id)}}catch(e){toast('No se ha podido guardar la foto')}}
+// Resize to max 1000 px and re-encode as JPEG so each photo stays around 100 KB.
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75);
+  }finally{URL.revokeObjectURL(url)}
+}
+// Cover image: the place's photo, or an illustration made from its category's emoji and colour.
+const hero=(c,photo,cls='')=>photo?`<div class="hero ${cls}"><img src="${esc(photo)}" alt=""></div>`:`<div class="hero art ${cls}" style="--c:${esc(c.color)}"><span>${esc(emo(c))}</span></div>`;
 function dist(a,b){const r=x=>x*Math.PI/180,R=6371,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 const dd=p=>me&&p.lat!=null?dist(me,p):Infinity;
 const fmtD=k=>k<1?Math.round(k*1000)+' m':(k<10?k.toFixed(1):Math.round(k)).toString().replace('.',',')+' km';
 const starsHTML=n=>n?`<span class="stars" aria-label="${n} de 5">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'f':''}">★</i>`).join('')}</span>`:'<span class="nostar">Sin nota</span>';
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+let tt;function toast(m,ms){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms||2600)}
 
 /* ---------- Filtering & sorting ---------- */
 const ZONES=[['country','Países'],['region','Regiones'],['city','Ciudades']];
@@ -84,14 +133,38 @@ function filtered(){
 
 /* ---------- Map (Leaflet + OpenStreetMap tiles) ---------- */
 const map=L.map('map',{zoomControl:false}).setView([37.9922,-1.1307],13);
-// Basemap: OpenFreeMap "Positron" vector style (free, no API key) rendered by MapLibre GL.
+// Basemap: OpenFreeMap vector styles (free, no API key) rendered by MapLibre GL.
+//   soft  = Positron recoloured with warm land, blue water and green parks (default)
+//   gray  = plain Positron
+//   color = Liberty, a fuller-colour style
 // Falls back to standard OpenStreetMap raster tiles if the libraries are unavailable.
 // Dark mode is a CSS filter on either layer.
-let base=null;
+const MAP_STYLES={soft:['Suave','positron'],gray:['Gris','positron'],color:['Colorido','liberty']};
+if(!MAP_STYLES[U.mapStyle])U.mapStyle='soft';
+const styleUrl=()=>'https://tiles.openfreemap.org/styles/'+MAP_STYLES[U.mapStyle][1];
+let base=null,gl=null;
 try{
-  if(window.maplibregl&&L.maplibreGL)base=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/positron',
-    attribution:'<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  if(window.maplibregl&&L.maplibreGL){
+    base=L.maplibreGL({style:styleUrl(),
+      attribution:'<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+    gl=base.getMaplibreMap();
+    gl.on('style.load',tint);
+  }
 }catch(e){base=null}
+// Recolours layers by their ids, so it keeps working if the style adds or renames a few.
+function tint(){
+  if(!gl||U.mapStyle!=='soft')return;
+  for(const l of gl.getStyle().layers){
+    const id=l.id,t=l.type,set=(p,v)=>{try{gl.setPaintProperty(id,p,v)}catch(e){}};
+    if(t==='background')set('background-color','#f6f2ea');
+    else if(/water|ocean|river|lake|sea/.test(id)){if(t==='fill')set('fill-color','#bcd9ee');else if(t==='line')set('line-color','#bcd9ee')}
+    else if(/park|wood|forest|grass|wetland|nature|garden|scrub|landcover/.test(id)&&t==='fill')set('fill-color','#d8e9cc');
+    else if(/building/.test(id)&&t==='fill')set('fill-color','#ebe4d8');
+    else if(/landuse|residential/.test(id)&&t==='fill')set('fill-color','#f1ebe0');
+    else if(/sand|beach/.test(id)&&t==='fill')set('fill-color','#f3e6c4');
+  }
+}
+function setMapStyle(k){U.mapStyle=k;saveUI();if(gl)try{gl.setStyle(styleUrl(),{diff:false})}catch(e){}}
 if(!base)L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'osm-tiles',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 // Recompute the map size when the layout changes (rotation, Split View on iPad, etc.)
 addEventListener('resize',()=>map.invalidateSize());
@@ -100,27 +173,46 @@ const layer=L.layerGroup().addTo(map);let meMk=null;
 function renderMap(){
   layer.clearLayers();
   filtered().forEach(p=>{
-    if(p.lat==null)return;const c=cat(p.cat),lb=pinLabel(c);
-    L.marker([p.lat,p.lng],{title:p.name,icon:L.divIcon({className:'',html:`<div class="pin${p.status==='been'?' been':''}" style="--c:${esc(c.color)}"><b class="${lb.length>1?'two':''}">${esc(lb)}</b></div>`,iconSize:[30,34],iconAnchor:[15,34]})}).on('click',()=>openDetail(p.id)).addTo(layer);
+    if(p.lat==null)return;const c=cat(p.cat);
+    L.marker([p.lat,p.lng],{title:p.name,icon:L.divIcon({className:'',html:`<div class="pin${p.status==='been'?' been':''}" style="--c:${esc(c.color)}"><span>${esc(emo(c))}</span></div>`,iconSize:[36,40],iconAnchor:[18,40]})}).on('click',()=>openDetail(p.id)).addTo(layer);
   });
 }
 function fitAll(){const pts=filtered().filter(p=>p.lat!=null).map(p=>[p.lat,p.lng]);if(pts.length)map.fitBounds(pts,{padding:[50,50],maxZoom:15})}
 function drawMe(){if(!me)return;if(meMk)meMk.setLatLng([me.lat,me.lng]);else meMk=L.marker([me.lat,me.lng],{interactive:false,icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map)}
+const DENIED='La ubicación está bloqueada. En Safari: botón de la izquierda de la barra de direcciones → Ajustes del sitio web → Ubicación → Permitir.';
 function locate(then,quiet,fail){
   if(!navigator.geolocation){if(!quiet)toast('Este navegador no da la ubicación');fail&&fail();return}
   if(!quiet)toast('Buscando tu ubicación…');
   navigator.geolocation.getCurrentPosition(pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude};drawMe();then&&then()},
-    ()=>{if(!quiet)toast('No he podido obtener tu ubicación. Revisa los permisos.');fail&&fail()},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+    err=>{
+      // A denied permission is always explained (even on launch); other failures only when asked.
+      if(err&&err.code===1)toast(DENIED,9000);else if(!quiet)toast('No he podido obtener tu ubicación. Inténtalo de nuevo.');
+      fail&&fail();
+    },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 }
 const bias=()=>me||(c=>({lat:c.lat,lng:c.lng}))(map.getCenter());
 map.on('click',e=>{if(!picking||!draft)return;draft.lat=+e.latlng.lat.toFixed(6);draft.lng=+e.latlng.lng.toFixed(6);endPick();openForm();autoFill()});
 function startPick(){picking=true;closeSheet();setView('map');$('#pickBar').hidden=false;if(draft.lat!=null)map.setView([draft.lat,draft.lng],17)}
 function endPick(){picking=false;$('#pickBar').hidden=true}
 
-/* ---------- Views: chips, zone selector, cards ---------- */
-function renderChips(){
+/* ---------- Views: category list, zone selector, cards ---------- */
+// One list of categories, shown as a sidebar on wide screens and in a sheet on phones.
+function catListHTML(){
   const n=id=>D.places.filter(p=>id==='all'||p.cat===id).length;
-  $('#chips').innerHTML=[{id:'all',name:'Todo',color:'var(--ink)'},...D.cats].map(c=>`<button class="chip${U.cat===c.id?' on':''}" data-cat="${esc(c.id)}" style="--c:${esc(c.color)}">${c.id==='all'?'':'<i></i>'}${esc(c.name)} <small>${n(c.id)}</small></button>`).join('');
+  return [{id:'all',name:'Todos los tipos',emoji:'✨',color:'#888'},...D.cats].map(c=>{const k=n(c.id);
+    return `<li><button data-cat="${esc(c.id)}" class="${U.cat===c.id?'on':''}${k||c.id==='all'?'':' zero'}" style="--c:${esc(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`}).join('');
+}
+function renderCats(){
+  if(U.cat!=='all'&&!D.cats.some(c=>c.id===U.cat))U.cat='all';
+  $('#sideList').innerHTML=catListHTML();
+  const c=U.cat==='all'?null:cat(U.cat),b=$('#catBtn');
+  b.innerHTML=c?`${esc(emo(c))} <span>${esc(c.name)}</span>`:'<span>Todos los tipos</span>';
+  b.classList.toggle('on',!!c);
+  $('#sideOpen').textContent=(c?emo(c)+' '+c.name:'Tipos')+' »';
+}
+function openCats(){
+  openSheet(`<h2>Tipos</h2><p class="sub">Elige qué tipo de sitios quieres ver.</p><ul class="clist">${catListHTML()}</ul>`);
+  $('#sheet .clist').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;closeSheet();renderAll();if(U.view==='map')fitAll()};
 }
 function renderZoneSel(){
   const z={};ZONES.forEach(([k])=>z[k]=new Set(D.places.map(p=>p[k]).filter(Boolean)));
@@ -130,7 +222,7 @@ function renderZoneSel(){
 function renderList(){
   const a=filtered();
   $('#count').textContent=a.length+(a.length===1?' sitio':' sitios');
-  const card=p=>{const c=cat(p.cat),d=dd(p),where=p.city||p.region||p.country;return `<li><button class="card" data-id="${esc(p.id)}"><span class="dot" style="--c:${esc(c.color)}"></span><span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${where?' · '+esc(where):''}${d<Infinity?' · '+fmtD(d):''}</small>${p.notes?`<em>${esc(p.notes)}</em>`:''}</span><span class="rt">${starsHTML(p.rating)}<span class="st ${p.status==='been'?'been':''}">${p.status==='been'?'Ya fui':'Pendiente'}</span></span></button></li>`};
+  const card=p=>{const c=cat(p.cat),d=dd(p),where=p.city||p.region||p.country;return `<li><button class="card" data-id="${esc(p.id)}">${PH.has(p.id)?`<img class="thumb" src="${esc(PH.get(p.id))}" alt="">`:`<span class="emo" style="--c:${esc(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${where?' · '+esc(where):''}${d<Infinity?' · '+fmtD(d):''}</small>${p.notes?`<em>${esc(p.notes)}</em>`:''}</span><span class="rt">${starsHTML(p.rating)}<span class="st ${p.status==='been'?'been':''}">${p.status==='been'?'Ya fui':'Pendiente'}</span></span></button></li>`};
   // "Por ciudad" / "Por tipo" group the list under headings.
   const key=U.sort==='city'?p=>p.city||'Sin ciudad':U.sort==='cat'?p=>cat(p.cat).name:null;
   let html='';
@@ -146,7 +238,9 @@ function syncControls(){
   document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.view===U.view));
   $('#listView').hidden=U.view!=='list';$('#locBtn').hidden=U.view!=='map';
 }
-function renderAll(){renderChips();renderZoneSel();renderMap();renderList();syncControls();saveUI()}
+function renderAll(){renderCats();renderZoneSel();renderMap();renderList();syncControls();saveUI()}
+// Sidebar (wide screens only): open by default, can be folded away.
+function applySide(){document.body.classList.toggle('side-off',U.side==='off');setTimeout(()=>map.invalidateSize(),0)}
 function setView(v){U.view=v;syncControls();saveUI();if(v==='map')setTimeout(()=>map.invalidateSize(),0)}
 
 /* ---------- Bottom sheet & place detail ---------- */
@@ -159,11 +253,13 @@ function gmapsUrl(p){
   const q=[p.name,p.address,p.city].filter(Boolean).join(', ');
   return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q||(p.lat+','+p.lng));
 }
+const srcLabel=u=>/tiktok\./i.test(u)?'Ver el TikTok donde lo descubrí':/instagram\./i.test(u)?'Ver el reel donde lo descubrí':/youtu/i.test(u)?'Ver el vídeo donde lo descubrí':'Ver dónde lo descubrí';
 function openDetail(id){
   const p=D.places.find(x=>x.id===id);if(!p)return;const c=cat(p.cat),d=dd(p);
-  const web=okUrl(p.web),dir=p.lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`:'';
+  const web=okUrl(p.web),src=okUrl(p.source),dir=p.lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`:'';
   openSheet(`
-    <span class="badge" style="--c:${esc(c.color)}">${esc(c.name)}</span>
+    ${hero(c,PH.get(p.id))}
+    <span class="badge" style="--c:${esc(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
     <h2>${esc(p.name)}</h2>
     <p class="sub">${esc([p.address,p.city,p.country].filter(Boolean).join(' · ')||'Sin dirección')}${d<Infinity?' · a '+fmtD(d):''}</p>
     <div class="rate" data-id="${esc(p.id)}">${[1,2,3,4,5].map(i=>`<button data-r="${i}" class="${i<=(p.rating||0)?'f':''}" aria-label="${i} estrellas">★</button>`).join('')}</div>
@@ -173,6 +269,7 @@ function openDetail(id){
       <a class="${web?'':'off'}" href="${esc(web||'#')}" target="_blank" rel="noopener">Web</a>
       <a href="${esc(gmapsUrl(p))}" target="_blank" rel="noopener">Google Maps</a>
       <a class="main ${dir?'':'off'}" href="${esc(dir||'#')}" target="_blank" rel="noopener">Cómo llegar</a>
+      ${src?`<a class="wide" href="${esc(src)}" target="_blank" rel="noopener">${esc(srcLabel(src))}</a>`:''}
     </div>
     <div class="row"><button class="btn" data-act="edit">Editar</button><button class="btn danger" data-act="del">Borrar</button></div>`);
   const s=$('#sheet');
@@ -180,7 +277,7 @@ function openDetail(id){
   s.querySelectorAll('.tog button').forEach(b=>b.onclick=()=>{p.status=b.dataset.status;save();renderAll();openDetail(id)});
   s.querySelector('[data-act=edit]').onclick=()=>{draft=JSON.parse(JSON.stringify(p));draft._catAuto=false;openForm()};
   const del=s.querySelector('[data-act=del]');
-  del.onclick=()=>{if(armed!=='del'){armed='del';del.textContent='Toca otra vez para borrar';return}D.places=D.places.filter(x=>x.id!==id);save();closeSheet();renderAll();toast('Sitio borrado')};
+  del.onclick=()=>{if(armed!=='del'){armed='del';del.textContent='Toca otra vez para borrar';return}D.places=D.places.filter(x=>x.id!==id);save();setPhoto(id,null);closeSheet();renderAll();toast('Sitio borrado')};
 }
 
 /* ---------- Geodata: OpenStreetMap lookups ---------- */
@@ -241,7 +338,7 @@ function splitPaste(t){
   return {url,name:first[0]||'',hint:first[1]||lines[1]||''};
 }
 function newDraft(){
-  return {id:null,name:'',cat:U.cat!=='all'?U.cat:'otro',rating:0,status:'want',web:'',gmaps:'',notes:'',
+  return {id:null,name:'',cat:U.cat!=='all'?U.cat:'otro',rating:0,status:'want',web:'',gmaps:'',source:'',notes:'',
     address:'',city:'',region:'',country:'',lat:null,lng:null,_catAuto:U.cat==='all',_auto:''};
 }
 const setAuto=(msg,busy)=>{draft._auto=msg;draft._busy=!!busy;const el=$('#f-auto');if(el){el.textContent=msg;el.hidden=!msg;el.classList.toggle('busy',!!busy)}};
@@ -307,12 +404,19 @@ function openForm(keep){
       <p class="auto ${p._busy?'busy':''}" id="f-auto" role="status"${p._auto?'':' hidden'}>${esc(p._auto)}</p>
       ${alts.length?`<p class="hint">¿No es este? Otros resultados:</p><ul id="altRes">${alts.map((it,i)=>`<li><button type="button" data-a="${i}"><b>${esc(it.name)}</b>${esc([it.address,it.city].filter(Boolean).join(', '))}</button></li>`).join('')}</ul>`:''}
 
+      <label>Foto</label>
+      ${hero(cat(p.cat),p._photo!==undefined?p._photo:PH.get(p.id),'small')}
+      <div class="row" style="margin-top:8px"><label class="btn" for="f-photo" style="margin:0">${(p._photo!==undefined?p._photo:PH.get(p.id))?'Cambiar foto':'Añadir foto'}</label>${(p._photo!==undefined?p._photo:PH.get(p.id))?'<button type="button" class="btn danger" id="f-nophoto">Quitar foto</button>':''}</div>
+      <input type="file" id="f-photo" accept="image/*" hidden>
+      <p class="hint">Si no pones foto, se muestra el dibujo de su tipo.</p>
+
       <label for="f-name">Nombre</label>
       <input id="f-name" data-f="name" value="${esc(p.name)}" placeholder="Ej. La Trastienda Vintage" autocomplete="off">
 
       <label for="f-cat">Tipo</label>
-      <div class="row" style="margin-top:0"><select id="f-cat">${D.cats.map(c=>`<option value="${esc(c.id)}"${p.cat===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select><button type="button" class="btn" id="f-newcat" style="flex:none">+ Nuevo</button></div>
-      <div class="row" id="f-catbox" hidden><input id="f-catname" placeholder="Nombre del tipo nuevo" autocomplete="off"><button type="button" class="btn main" id="f-catadd" style="flex:none">Crear</button></div>
+      <div class="row" style="margin-top:0"><select id="f-cat">${D.cats.map(c=>`<option value="${esc(c.id)}"${p.cat===c.id?' selected':''}>${esc(emo(c)+' '+c.name)}</option>`).join('')}</select><button type="button" class="btn" id="f-newcat" style="flex:none">+ Nuevo</button></div>
+      <div class="row erow" id="f-catbox" hidden><button type="button" class="ebtn" id="f-cate" data-v="📍" aria-label="Elegir emoji">📍</button><input id="f-catname" placeholder="Nombre del tipo nuevo" autocomplete="off"><button type="button" class="btn main" id="f-catadd" style="flex:none">Crear</button></div>
+      ${emojiGrid()}
 
       <label>Ubicación</label>
       <div class="loc ${has?'ok':''}">${has?esc(p.address||'Ubicación guardada'):'Todavía sin ubicación'}</div>
@@ -327,6 +431,9 @@ function openForm(keep){
 
       <label for="f-web">Página web o Instagram</label>
       <input id="f-web" data-f="web" type="url" value="${esc(p.web)}" placeholder="https://…" inputmode="url">
+
+      <label for="f-source">Dónde lo descubriste</label>
+      <input id="f-source" data-f="source" type="url" value="${esc(p.source)}" placeholder="Enlace al reel, TikTok o post" inputmode="url">
 
       <label>Valoración</label>
       <div class="rate" id="f-rate">${[1,2,3,4,5].map(i=>`<button type="button" data-r="${i}" class="${i<=(p.rating||0)?'f':''}" aria-label="${i} estrellas">★</button>`).join('')}</div>
@@ -346,10 +453,11 @@ function openForm(keep){
   s.querySelectorAll('#altRes button').forEach(b=>b.onclick=()=>{const it=alts[+b.dataset.a];
     Object.assign(draft,{address:'',city:'',region:'',country:'',web:draft.web});draft.lat=null;applyItem(it);draft._alts=[];openForm(true);autoFill()});
   $('#f-cat').onchange=e=>{draft.cat=e.target.value;draft._catAuto=false};
+  wireEmoji(s);
   $('#f-newcat').onclick=()=>{$('#f-catbox').hidden=false;$('#f-catname').focus()};
   $('#f-catadd').onclick=()=>{const v=$('#f-catname').value.trim();if(!v)return;
     const ex=D.cats.find(c=>c.name.toLowerCase()===v.toLowerCase());
-    const c=ex||{id:uid(),name:v,color:nextColor()};if(!ex){D.cats.splice(Math.max(0,D.cats.length-1),0,c);save();renderAll()}
+    const c=ex||{id:uid(),name:v,color:nextColor(),emoji:$('#f-cate').dataset.v||'📍'};if(!ex){D.cats.splice(Math.max(0,D.cats.length-1),0,c);save();renderAll()}
     draft.cat=c.id;draft._catAuto=false;openForm(true);toast('Tipo “'+v+'” creado')};
   s.querySelectorAll('#f-rate button').forEach(b=>b.onclick=()=>{const r=+b.dataset.r;draft.rating=draft.rating===r?0:r;s.querySelectorAll('#f-rate button').forEach(x=>x.classList.toggle('f',+x.dataset.r<=draft.rating))});
   s.querySelectorAll('#f-status button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.status;s.querySelectorAll('#f-status button').forEach(x=>x.classList.toggle('on',x===b))});
@@ -357,16 +465,21 @@ function openForm(keep){
   $('#geoQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();geoSearch()}});
   $('#pickMap').onclick=startPick;
   $('#useMe').onclick=()=>locate(()=>{draft.lat=+me.lat.toFixed(6);draft.lng=+me.lng.toFixed(6);openForm(true);autoFill()});
+  $('#f-photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{draft._photo=await shrink(f);openForm(true)}catch(err){toast('No he podido leer esa imagen')}};
+  const np=$('#f-nophoto');if(np)np.onclick=()=>{draft._photo=null;openForm(true)};
   $('#f-cancel').onclick=()=>{closeSheet();draft=null};
   $('#f').onsubmit=e=>{e.preventDefault();saveDraft()};
 }
 function saveDraft(){
   const p=draft;p.name=(p.name||'').trim();
   if(!p.name){toast('Ponle un nombre');$('#f-name').focus();return}
-  ['_catAuto','_auto','_busy','_alts','_c'].forEach(k=>delete p[k]);
+  const photo=p._photo;
+  ['_catAuto','_auto','_busy','_alts','_c','_photo'].forEach(k=>delete p[k]);
   ['city','region','country'].forEach(k=>p[k]=(p[k]||'').trim());
   if(p.id){const i=D.places.findIndex(x=>x.id===p.id);if(i>-1)D.places[i]=p}
   else{p.id=uid();p.created=Date.now();D.places.push(p)}
+  if(photo!==undefined)setPhoto(p.id,photo);
   save();closeSheet();renderAll();
   if(p.lat!=null&&U.view==='map')map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));
   toast(p.lat!=null?'Guardado':'Guardado sin ubicación: solo saldrá en la lista');
@@ -403,25 +516,33 @@ async function backfill(){
 function openSettings(){
   openSheet(`
     <h2>Ajustes</h2>
-    <p class="sub">${D.places.length} sitios guardados en este dispositivo.</p>
+    <p class="sub">${D.places.length} ${D.places.length===1?'sitio guardado':'sitios guardados'} en este dispositivo.</p>
     <h3>Tipos de sitio (tus listas)</h3>
-    <div>${D.cats.map((c,i)=>`<div class="mng"><input type="color" data-cc="${i}" value="${esc(c.color)}" aria-label="Color"><input data-cn="${i}" value="${esc(c.name)}" aria-label="Nombre del tipo"><button class="x" data-dc="${i}" aria-label="Borrar tipo">×</button></div>`).join('')}</div>
-    <div class="row"><input id="s-newc" placeholder="Nuevo tipo (ej. Floristerías)"><button class="btn" id="s-addc" style="flex:none">Añadir</button></div>
+    <div>${D.cats.map((c,i)=>`<div class="mng erow"><button class="ebtn" data-ci="${i}" data-v="${esc(emo(c))}" aria-label="Cambiar emoji">${esc(emo(c))}</button><input type="color" data-cc="${i}" value="${esc(c.color)}" aria-label="Color"><input data-cn="${i}" value="${esc(c.name)}" aria-label="Nombre del tipo"><button class="x" data-dc="${i}" aria-label="Borrar tipo">×</button></div>`).join('')}</div>
+    <div class="row erow"><button class="ebtn" id="s-newe" data-v="📍" aria-label="Elegir emoji">📍</button><input id="s-newc" placeholder="Nuevo tipo (ej. Floristerías)"><button class="btn" id="s-addc" style="flex:none">Añadir</button></div>
+    ${emojiGrid()}
+    <h3>Apariencia</h3>
+    <div class="tog" id="s-theme">${[['auto','Automático'],['light','Claro'],['dark','Oscuro']].map(([k,t])=>`<button data-th="${k}" class="${U.theme===k?'on':''}">${t}</button>`).join('')}</div>
+    <h3>Estilo del mapa</h3>
+    <div class="tog" id="s-style">${Object.entries(MAP_STYLES).map(([k,[t]])=>`<button data-st="${k}" class="${U.mapStyle===k?'on':''}">${t}</button>`).join('')}</div>
     <h3>Copia de seguridad</h3>
     <p class="hint" style="margin:0 0 8px">Tus sitios viven en este navegador. Descarga una copia de vez en cuando o para pasarlos a otro dispositivo.</p>
     <div class="row"><button class="btn main" id="s-exp">Descargar copia</button><button class="btn" id="s-imp">Importar copia</button></div>
     <div class="row"><button class="btn" id="s-copy">Copiar como texto</button><button class="btn danger" id="s-wipe">Borrar todo</button></div>`);
   const s=$('#sheet');
-  s.querySelectorAll('[data-cn]').forEach(el=>el.onchange=()=>{const v=el.value.trim();if(v){const c=D.cats[+el.dataset.cn];c.name=v;if(!DEF_CATS.some(d=>d.id===c.id))delete c.ic;save();renderAll()}});
+  s.querySelectorAll('#s-theme button').forEach(b=>b.onclick=()=>{U.theme=b.dataset.th;saveUI();applyTheme();s.querySelectorAll('#s-theme button').forEach(x=>x.classList.toggle('on',x===b))});
+  s.querySelectorAll('#s-style button').forEach(b=>b.onclick=()=>{setMapStyle(b.dataset.st);s.querySelectorAll('#s-style button').forEach(x=>x.classList.toggle('on',x===b))});
+  s.querySelectorAll('[data-cn]').forEach(el=>el.onchange=()=>{const v=el.value.trim();if(v){const c=D.cats[+el.dataset.cn];c.name=v;save();renderAll()}});
+  wireEmoji(s,(b,v)=>{if(b.dataset.ci!=null){D.cats[+b.dataset.ci].emoji=v;save();renderAll()}});
   s.querySelectorAll('[data-cc]').forEach(el=>el.oninput=()=>{D.cats[+el.dataset.cc].color=el.value;save();renderAll()});
   s.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{if(D.cats.length<2){toast('Necesitas al menos un tipo');return}
     const c=D.cats[+b.dataset.dc];if(armed!=='c'+c.id){armed='c'+c.id;b.textContent='?';toast('Toca otra vez: sus sitios pasarán a otro tipo');return}
     D.cats=D.cats.filter(x=>x.id!==c.id);const to=(D.cats.find(x=>x.id==='otro')||D.cats[0]).id;D.places.forEach(p=>{if(p.cat===c.id)p.cat=to});if(U.cat===c.id)U.cat='all';save();renderAll();openSettings()});
-  $('#s-addc').onclick=()=>{const v=$('#s-newc').value.trim();if(!v)return;D.cats.splice(Math.max(0,D.cats.length-1),0,{id:uid(),name:v,color:nextColor()});save();renderAll();openSettings()};
-  $('#s-exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,2)],{type:'application/json'}));a.download=`mis-sitios-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+  $('#s-addc').onclick=()=>{const v=$('#s-newc').value.trim();if(!v)return;D.cats.splice(Math.max(0,D.cats.length-1),0,{id:uid(),name:v,color:nextColor(),emoji:$('#s-newe').dataset.v||'📍'});save();renderAll();openSettings()};
+  $('#s-exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...D,photos:Object.fromEntries(PH)},null,2)],{type:'application/json'}));a.download=`mis-sitios-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
   $('#s-imp').onclick=()=>$('#impFile').click();
   $('#s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));toast('Copiado. Pégalo en una nota para guardarlo')}catch(e){toast('No se ha podido copiar')}};
-  const w=$('#s-wipe');w.onclick=()=>{if(armed!=='wipe'){armed='wipe';w.textContent='¿Seguro? Toca otra vez';return}D=fresh();save();U.cat='all';U.zone='all';renderAll();closeSheet();toast('Todo borrado')};
+  const w=$('#s-wipe');w.onclick=()=>{if(armed!=='wipe'){armed='wipe';w.textContent='¿Seguro? Toca otra vez';return}D=fresh();save();PH.clear();photoDB.clear().catch(()=>{});U.cat='all';U.zone='all';renderAll();closeSheet();toast('Todo borrado')};
 }
 $('#impFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -429,12 +550,16 @@ $('#impFile').onchange=async e=>{
     const ids=new Map(D.places.map((p,i)=>[p.id,i]));
     j.places.forEach(p=>{if(!p||!p.name)return;if(!p.id)p.id=uid();delete p.lists;ids.has(p.id)?D.places[ids.get(p.id)]=p:D.places.push(p)});
     (j.cats||[]).forEach(c=>{if(c&&c.id&&!D.cats.some(x=>x.id===c.id))D.cats.push(c)});
+    for(const [k,v] of Object.entries(j.photos||{}))if(typeof v==='string'&&v.startsWith('data:image/'))await setPhoto(k,v);
     save();renderAll();fitAll();closeSheet();toast(`Importados ${j.places.length} sitios`);backfill();
   }catch(err){toast('Ese archivo no es una copia válida')}
 };
 
 /* ---------- Event wiring & boot ---------- */
-$('#chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;renderAll()};
+$('#sideList').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;renderAll();if(U.view==='map')fitAll()};
+$('#catBtn').onclick=openCats;
+$('#sideClose').onclick=()=>{U.side='off';saveUI();applySide()};
+$('#sideOpen').onclick=()=>{U.side='on';saveUI();applySide()};
 $('#zoneSel').onchange=e=>{U.zone=e.target.value;renderAll();if(U.view==='map')fitAll()};
 $('#q').oninput=e=>{U.q=e.target.value;renderMap();renderList();saveUI()};
 $('#statusSel').onchange=e=>{U.status=e.target.value;renderAll()};
@@ -448,7 +573,8 @@ $('#pickCancel').onclick=()=>{endPick();openForm(true)};
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
 // Boot: show saved places, then centre the map on where you are (falls back to your places).
-renderAll();setView(U.view);
+applySide();renderAll();setView(U.view);
+photoDB.loadAll().then(()=>{if(PH.size)renderList()}).catch(()=>{});
 locate(()=>{map.setView([me.lat,me.lng],14);renderList()},true,fitAll);
 backfill();
 })();

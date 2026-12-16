@@ -15,6 +15,10 @@ I built it because I loved the original simplicity of list-based place apps like
 - **Opens where you are**: the map centres on your current location on launch.
 - **Categories as lists**: vintage shops, restaurants, bars, cafés, sweets, markets, workshops, museums, attractions, viewpoints, bookshops, nature, beaches, stays… and any you add.
 - **Filter or group by place**: filter by city, region or country, and group the list by city or by category.
+- **Photos**: add your own photo to a place (resized on the device and stored in IndexedDB); places without one show an illustration built from their category's emoji and colour.
+- **Where you found it**: save the reel or TikTok that recommended the place and open it from its card.
+- **Emoji categories**: each category has its own emoji and colour on pins and cards, editable from the settings. Categories are picked from a foldable sidebar on tablets and desktop, or a menu on phones.
+- **Light, dark or automatic theme**, and three map styles: soft colour (default), grey and full colour.
 - **Place card** with 1–5 star rating, "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
 - **JSON backup**: export and import, so data can move between devices.
 - **Installable** on iOS/Android home screens as a web app.
@@ -22,9 +26,9 @@ I built it because I loved the original simplicity of list-based place apps like
 ## Tech stack
 
 - Vanilla JavaScript (ES2020), HTML and CSS: no framework and no build step.
-- [Leaflet](https://leafletjs.com/) with a [MapLibre GL](https://maplibre.org/) vector basemap: the [OpenFreeMap](https://openfreemap.org/) Positron style, with OpenStreetMap raster tiles as a fallback.
+- [Leaflet](https://leafletjs.com/) with a [MapLibre GL](https://maplibre.org/) vector basemap: [OpenFreeMap](https://openfreemap.org/) styles (Positron recoloured at runtime, or Liberty), with OpenStreetMap raster tiles as a fallback.
 - Geodata from OpenStreetMap: [Photon](https://photon.komoot.io/) for place search and [Nominatim](https://nominatim.org/) for addresses, websites and categories.
-- `localStorage` for persistence; Geolocation API for "nearby".
+- `localStorage` for data and IndexedDB for photos; Geolocation API for "nearby".
 - Mobile-first layout with safe-area support for iPhone, and a web app manifest.
 
 ## Design decisions

@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mis sitios</title>
+<script>try{const t=JSON.parse(localStorage.getItem("mis-sitios-ui-v1")||"{}").theme;if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="description" content="Personal app to save recommended places by category and explore them on a map.">
 <meta name="author" content="Victoria Carbonell Sánchez">
 <meta name="theme-color" content="#E84C88">
@@ -25,16 +26,18 @@
 <header>
   <div class="top">
     <h1>Mis sitios<span>.</span></h1>
-    <button class="icon" id="setBtn" aria-label="Ajustes, listas y copia de seguridad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--soft)"/><circle cx="15" cy="12" r="2" fill="var(--soft)"/><circle cx="8" cy="18" r="2" fill="var(--soft)"/></svg></button>
+    <button class="icon" id="setBtn" aria-label="Ajustes, tipos y copia de seguridad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--soft)"/><circle cx="15" cy="12" r="2" fill="var(--soft)"/><circle cx="8" cy="18" r="2" fill="var(--soft)"/></svg></button>
   </div>
   <div class="bar">
     <input id="q" type="search" placeholder="Buscar sitio, zona, nota…" aria-label="Buscar">
+    <button class="catbtn" id="catBtn" aria-haspopup="dialog"></button>
     <select id="zoneSel" aria-label="Ciudad, región o país"></select>
   </div>
-  <div class="chips" id="chips"></div>
 </header>
 
 <main>
+  <aside id="side" aria-label="Tipos de sitio"><div class="shead"><h3>Tipos</h3><button class="icon" id="sideClose" aria-label="Plegar la barra de tipos">«</button></div><ul class="clist" id="sideList"></ul></aside>
+  <button class="sideopen" id="sideOpen" aria-label="Desplegar la barra de tipos">Tipos »</button>
   <div id="map"></div>
   <button class="icon mapbtn" id="locBtn" aria-label="Centrar en mi ubicación"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <div id="pickBar" hidden><span>Toca el mapa donde está el sitio</span><button id="pickCancel">Cancelar</button></div>
