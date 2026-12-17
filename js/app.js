@@ -92,15 +92,33 @@ const emo=c=>c.emoji||'📍';
 const EMOJIS=['📍','⭐','❤️','✨','🛍️','👗','🧥','👟','💍','🕶️','🪴','💐','🍽️','🍕','🍣','🍜','🌮','🍔','🥐','🥗','🍷','🍺','🍸','🍹','☕','🧋','🍦','🍰','🧁','🍫','🧺','🎨','🧶','🏺','📷','🎭','🎬','🎵','🏛️','⛪','🎡','🎢','🌅','📚','🌳','⛰️','🏖️','🏊','🧘','💆','🛏️','🐶'];
 // First user-perceived character, so "🏳️‍🌈" or "👍🏽" count as one emoji.
 const firstChar=s=>{s=(s||'').trim();if(!s)return '';try{return [...new Intl.Segmenter().segment(s)][0].segment}catch(e){return [...s][0]}};
-const emojiGrid=()=>`<div class="egrid" hidden><div class="eg">${EMOJIS.map(e=>`<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div><input placeholder="O escribe otro con el teclado de emojis" aria-label="Otro emoji"></div>`;
+// Full emoji picker (all emojis, Spanish search and categories), loaded on first use.
+// The short list above is the fallback when the picker cannot load (e.g. offline).
+const EPK='https://cdn.jsdelivr.net/npm/emoji-picker-element@1.29.1/';
+const EDATA='https://cdn.jsdelivr.net/npm/emoji-picker-element-data@1.8.0/es/cldr/data.json';
+let pickerLib=null;
+async function newPicker(){
+  pickerLib=pickerLib||Promise.all([import(EPK+'picker.js'),import(EPK+'i18n/es.js')]);
+  const [{default:Picker},{default:es}]=await pickerLib;
+  const p=new Picker({locale:'es',dataSource:EDATA,i18n:es});
+  const t=document.documentElement.dataset.theme;if(t)p.classList.add(t);
+  return p;
+}
+const emojiGrid=()=>`<div class="egrid" hidden><div class="epk"></div><div class="efb" hidden><div class="eg">${EMOJIS.map(e=>`<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div><input placeholder="O escribe otro con el teclado de emojis" aria-label="Otro emoji"></div></div>`;
 // Emoji buttons (.ebtn inside an .erow) open the shared grid under their row.
 function wireEmoji(root,onPick){
-  const g=root.querySelector('.egrid');let cur=null;
+  const g=root.querySelector('.egrid');let cur=null,ready=false;
   const pick=v=>{if(!cur||!v)return;cur.textContent=v;cur.dataset.v=v;g.hidden=true;onPick&&onPick(cur,v)};
-  root.querySelectorAll('.ebtn').forEach(b=>b.onclick=()=>{if(cur===b&&!g.hidden){g.hidden=true;return}cur=b;b.closest('.erow').after(g);g.hidden=false;
-    requestAnimationFrame(()=>g.scrollIntoView({block:'nearest',behavior:'smooth'}))});
+  const show=()=>requestAnimationFrame(()=>g.scrollIntoView({block:'nearest',behavior:'smooth'}));
+  async function mount(){
+    if(ready)return;ready=true;
+    try{const p=await newPicker();p.addEventListener('emoji-click',e=>pick(e.detail.unicode));g.querySelector('.epk').append(p)}
+    catch(e){g.querySelector('.efb').hidden=false}  // offline: short list + emoji keyboard
+    show();
+  }
+  root.querySelectorAll('.ebtn').forEach(b=>b.onclick=()=>{if(cur===b&&!g.hidden){g.hidden=true;return}cur=b;b.closest('.erow').after(g);g.hidden=false;mount();show()});
   g.querySelector('.eg').onclick=e=>{const x=e.target.closest('[data-e]');if(x)pick(x.dataset.e)};
-  const inp=g.querySelector('input');inp.onchange=()=>{pick(firstChar(inp.value));inp.value=''};
+  const inp=g.querySelector('.efb input');inp.onchange=()=>{pick(firstChar(inp.value));inp.value=''};
 }
 const nextColor=()=>PALETTE.find(p=>!D.cats.some(c=>c.color.toLowerCase()===p))||PALETTE[D.cats.length%PALETTE.length];
 const okUrl=u=>/^https?:\/\//i.test(u||'')?u:(u?'https://'+u:'');

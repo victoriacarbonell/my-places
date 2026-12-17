@@ -136,7 +136,9 @@ label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 .auto{font-size:14px;margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--soft)}
 .auto.busy{color:var(--mut)}
 .ebtn{flex:none!important;width:48px;height:44px;border-radius:12px;background:var(--soft);font-size:22px;line-height:1}
-.egrid{margin:4px 0 12px;padding:10px;border-radius:14px;background:var(--soft)}
+.egrid{margin:4px 0 12px;padding:6px;border-radius:14px;background:var(--soft)}
+emoji-picker{width:100%;height:340px;--background:var(--soft);--border-color:transparent;--num-columns:8;--emoji-size:1.5rem;--input-border-radius:10px;--input-font-size:16px;--outline-color:var(--acc);--indicator-color:var(--acc)}
+.efb{padding:4px}
 .eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:2px}
 .eg button{font-size:22px;height:42px;border-radius:10px}
 .eg button:hover,.eg button:focus-visible{background:var(--bg)}
