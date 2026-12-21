@@ -14,20 +14,25 @@ I built it because I loved the original simplicity of list-based place apps like
 - **Save from Instagram, TikTok or Google Maps**: on Android the installed app appears in the share sheet; on iPhone, copy the link and tap “Pegar” in the form. Video links go to “where you found it”, map links fill in the place.
 - **Pending places nearby**: one tap lists what you still want to visit within 2 km (open ones first), with a “surprise me” button.
 - **Who recommended it**: save the person, see all their recommendations from a place card, and group the list by person.
-- **Visit diary and photo album**: date of the visit and “would you go back?”, plus an album view with your photos grouped by month.
+- **Visit diary and photo album**: date of the visit and “would you go back?”, up to 20 photos per place (swipe through them on the place card, pick the cover), and an album view with all your photos grouped by month.
+- **Plans**: group places for a day or a trip, reorder them or sort them by distance, see them numbered and joined on the map, open the route in Google Maps and share the plan by link.
+- **Import your Google Maps lists** from a Google Takeout export (.zip, .csv or .json). Takeout lists carry no coordinates, so each place is looked up by name near you and only placed when the name matches.
+- **Your stats**: places visited, visits per month, favourite types, top cities and who recommends best (by the places you would go back to).
+- **Works offline**: a service worker keeps the app, its libraries and the map areas you have seen, so it opens without a connection.
+- **Asks for location like a phone app**: explains why before the system prompt and, if location is blocked, shows the steps to unblock it on iPhone or Android.
 - **Open now**: opening hours from OpenStreetMap, shown as open or closed on cards and place details.
 - **Share a selection by link**: the places you are viewing travel compressed inside the link itself (no server, no photos); whoever opens it can add them to their own app, credited to you.
 - **Map, list and album views** with colour-coded pins per category; visited places are marked differently.
 - **Opens where you are**: the map centres on your current location on launch.
 - **Categories as lists**: a short starting set (restaurants, cafés, bars, shops, culture, outdoors, stays) plus any you add; filter by several at once.
 - **Filter or group by place**: filter by city, region or country, and group the list by city or by category.
-- **Photos**: add your own photo to a place (resized on the device and stored in IndexedDB); places without one show an illustration built from their category's emoji and colour.
+- **Photos**: resized on the device and stored in IndexedDB; places without one show an illustration built from their category's emoji and colour.
 - **Where you found it**: save the reel or TikTok that recommended the place and open it from its card.
 - **Emoji categories**: each category has its own emoji and colour on pins and cards, editable from the settings. Categories are picked from a foldable sidebar on tablets and desktop, or a menu on phones.
 - **Spanish and English**: follows the device language, or choose it in the settings. Your own data (types, notes) is never translated.
 - **Light, dark or automatic theme**, and three map styles: soft colour (default), grey and full colour.
 - **Place card** with 1–5 star rating, "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
-- **Cloud sync with Google sign-in** (optional): places, categories and photos are saved to Supabase and synced across devices; each user only sees their own data. Without an account the app works fully offline on the device.
+- **Cloud sync with Google sign-in** (optional): places, categories, plans and photos are saved to Supabase and synced across devices; each user only sees their own data. Without an account the app works fully offline on the device.
 - **JSON backup**: export and import, as an extra safety copy.
 - **Installable** on iOS/Android home screens as a web app.
 
@@ -58,7 +63,8 @@ css/styles.css        Styles (light and dark themes)
 js/app.js             App logic: data model, map, views, forms, search, sync, backup
 js/config.js          Supabase project URL and publishable key (empty = local-only)
 supabase/schema.sql   Tables, Row Level Security policies and photo storage
-manifest.webmanifest  Web app manifest
+sw.js                 Service worker (offline use)
+manifest.webmanifest  Web app manifest (with share target)
 assets/               App icons
 ```
 
@@ -78,10 +84,6 @@ Geolocation requires HTTPS or `localhost`. The live version is hosted on GitHub 
 2. Enable the Google provider in Authentication, with an OAuth client from Google Cloud whose redirect URI is `https://<project>.supabase.co/auth/v1/callback`.
 3. Add the app's URL to Authentication → URL Configuration (Site URL and Redirect URLs).
 4. Put the project URL and publishable key in [`js/config.js`](js/config.js).
-
-## Roadmap
-
-- Import of saved places from Google Maps
 
 ## License and disclaimer
 

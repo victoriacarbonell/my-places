@@ -26,7 +26,8 @@ create table if not exists public.places (
   visited   text,                       -- date of the visit, YYYY-MM-DD
   again     text,                       -- would go back: '', 'yes' or 'no'
   hours     text,                       -- opening hours, OSM syntax
-  photo_v   bigint not null default 0,  -- photo version (0 = no photo)
+  photos    jsonb not null default '[]'::jsonb,  -- photo keys, cover first (<user_id>/<key>.jpg)
+  photo_v   bigint not null default 0,  -- 1 if it has photos (rows from the one-photo version: key = id)
   created   bigint not null default 0,  -- epoch ms
   updated   bigint not null default 0,  -- epoch ms, last write wins
   deleted   boolean not null default false,
@@ -38,6 +39,7 @@ alter table public.places add column if not exists who     text;
 alter table public.places add column if not exists visited text;
 alter table public.places add column if not exists again   text;
 alter table public.places add column if not exists hours   text;
+alter table public.places add column if not exists photos  jsonb not null default '[]'::jsonb;
 
 -- Categories -----------------------------------------------------------------
 create table if not exists public.categories (
@@ -52,9 +54,22 @@ create table if not exists public.categories (
   primary key (user_id, id)
 );
 
+-- Plans ------------------------------------------------------------------------
+create table if not exists public.plans (
+  user_id   uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  id        text not null,
+  name      text not null default '',
+  date      text not null default '',                -- YYYY-MM-DD or ''
+  items     jsonb not null default '[]'::jsonb,      -- place ids in visiting order
+  updated   bigint not null default 0,
+  deleted   boolean not null default false,
+  primary key (user_id, id)
+);
+
 -- Row Level Security -----------------------------------------------------------
 alter table public.places     enable row level security;
 alter table public.categories enable row level security;
+alter table public.plans      enable row level security;
 
 drop policy if exists "Users manage their own places" on public.places;
 create policy "Users manage their own places" on public.places
@@ -68,10 +83,16 @@ create policy "Users manage their own categories" on public.categories
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
-revoke all on public.places, public.categories from anon;
-grant select, insert, update, delete on public.places, public.categories to authenticated;
+drop policy if exists "Users manage their own plans" on public.plans;
+create policy "Users manage their own plans" on public.plans
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
--- Photos (private bucket, one folder per user: <user_id>/<place_id>.jpg) --------
+revoke all on public.places, public.categories, public.plans from anon;
+grant select, insert, update, delete on public.places, public.categories, public.plans to authenticated;
+
+-- Photos (private bucket, one folder per user: <user_id>/<photo_key>.jpg) --------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('photos', 'photos', false, 2097152, array['image/jpeg'])
 on conflict (id) do nothing;
