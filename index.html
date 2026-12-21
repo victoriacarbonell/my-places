@@ -39,20 +39,26 @@
   <aside id="side" aria-label="Tipos de sitio"><div class="shead"><h3>Tipos</h3><button class="icon" id="sideClose" aria-label="Plegar la barra de tipos">«</button></div><ul class="clist" id="sideList"></ul></aside>
   <button class="sideopen" id="sideOpen" aria-label="Desplegar la barra de tipos">Tipos »</button>
   <div id="map"></div>
+  <button class="nearbtn" id="nearBtn">🎯 Pendientes cerca</button>
   <button class="icon mapbtn" id="locBtn" aria-label="Centrar en mi ubicación"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <div id="pickBar" hidden><span>Toca el mapa donde está el sitio</span><button id="pickCancel">Cancelar</button></div>
   <section id="listView" hidden>
     <div class="lhead">
       <b id="count"></b>
       <select id="statusSel" aria-label="Estado"><option value="all">Todos</option><option value="want">Pendientes</option><option value="been">Ya he ido</option></select>
-      <select id="sortSel" aria-label="Ordenar"><option value="recent">Recientes</option><option value="near">Cerca de mí</option><option value="rating">Mejor nota</option><option value="name">A–Z</option><option value="city">Por ciudad</option><option value="cat">Por tipo</option></select>
+      <button class="icon sm" id="shareBtn" aria-label="Compartir estos sitios" title="Compartir estos sitios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+      <select id="sortSel" aria-label="Ordenar"><option value="recent">Recientes</option><option value="near">Cerca de mí</option><option value="rating">Mejor nota</option><option value="name">A–Z</option><option value="city">Por ciudad</option><option value="cat">Por tipo</option><option value="who">Por persona</option></select>
     </div>
-    <ul id="cards"></ul>
+    <ul id="cards" class="cards"></ul>
+  </section>
+  <section id="albumView" hidden>
+    <div class="lhead"><b id="acount"></b></div>
+    <ul id="album"></ul>
   </section>
 </main>
 
 <nav>
-  <div class="seg"><button data-view="map">Mapa</button><button data-view="list">Lista</button></div>
+  <div class="seg"><button data-view="map">Mapa</button><button data-view="list">Lista</button><button data-view="album">Álbum</button></div>
   <button class="fab" id="addBtn" aria-label="Añadir sitio">+</button>
 </nav>
 <div id="back"></div>

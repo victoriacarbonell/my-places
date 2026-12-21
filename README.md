@@ -11,9 +11,15 @@ I built it because I loved the original simplicity of list-based place apps like
 ## Features
 
 - **Paste a Google Maps link and the rest fills itself.** The app reads the name and coordinates from the link (or finds the place by name when it is a short share link), then looks it up in OpenStreetMap to complete the address, city, region, country, website and category.
-- **Map and list views** with colour-coded pins per category; visited places are marked differently.
+- **Save from Instagram, TikTok or Google Maps**: on Android the installed app appears in the share sheet; on iPhone, copy the link and tap “Pegar” in the form. Video links go to “where you found it”, map links fill in the place.
+- **Pending places nearby**: one tap lists what you still want to visit within 2 km (open ones first), with a “surprise me” button.
+- **Who recommended it**: save the person, see all their recommendations from a place card, and group the list by person.
+- **Visit diary and photo album**: date of the visit and “would you go back?”, plus an album view with your photos grouped by month.
+- **Open now**: opening hours from OpenStreetMap, shown as open or closed on cards and place details.
+- **Share a selection by link**: the places you are viewing travel compressed inside the link itself (no server, no photos); whoever opens it can add them to their own app, credited to you.
+- **Map, list and album views** with colour-coded pins per category; visited places are marked differently.
 - **Opens where you are**: the map centres on your current location on launch.
-- **Categories as lists**: vintage shops, restaurants, bars, cafés, sweets, markets, workshops, museums, attractions, viewpoints, bookshops, nature, beaches, stays… and any you add.
+- **Categories as lists**: a short starting set (restaurants, cafés, bars, shops, culture, outdoors, stays) plus any you add; filter by several at once.
 - **Filter or group by place**: filter by city, region or country, and group the list by city or by category.
 - **Photos**: add your own photo to a place (resized on the device and stored in IndexedDB); places without one show an illustration built from their category's emoji and colour.
 - **Where you found it**: save the reel or TikTok that recommended the place and open it from its card.
@@ -74,7 +80,6 @@ Geolocation requires HTTPS or `localhost`. The live version is hosted on GitHub 
 
 ## Roadmap
 
-- Share a category with friends
 - Import of saved places from Google Maps
 
 ## License and disclaimer

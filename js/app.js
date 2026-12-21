@@ -9,7 +9,9 @@
 /* Data model (persisted in localStorage under KEY):
  *   places: [{id, name, cat, rating 0-5, status 'want'|'been',
  *             web, gmaps, source (reel/TikTok where it was found), notes, address, city, region, country,
- *             lat, lng, created}]
+ *             lat, lng, created,
+ *             who (who recommended it), visited 'YYYY-MM-DD', again ''|'yes'|'no' (would go back),
+ *             hours (opening hours in OpenStreetMap syntax, e.g. "Mo-Fr 09:00-14:00; Sa 10:00-14:00")}]
  *   cats:   [{id, name, color, emoji}]   emoji is shown on map pins, the category list and cards
  *   catsV:  version of the category data already migrated
  *   sync:   cloud bookkeeping (see "Cloud sync" below)
@@ -86,6 +88,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const cat=id=>D.cats.find(c=>c.id===id)||{name:'Sin categoría',color:'#94a3b8'};
 const emo=c=>c.emoji||'📍';
+// Everyone who has recommended a place, most frequent first.
+const people=()=>{const n=new Map();D.places.forEach(p=>{const w=(p.who||'').trim();if(w)n.set(w,(n.get(w)||0)+1)});return [...n.keys()].sort((a,b)=>n.get(b)-n.get(a)||a.localeCompare(b,'es'))};
 const EMOJIS=['📍','⭐','❤️','✨','🛍️','👗','🧥','👟','💍','🕶️','🪴','💐','🍽️','🍕','🍣','🍜','🌮','🍔','🥐','🥗','🍷','🍺','🍸','🍹','☕','🧋','🍦','🍰','🧁','🍫','🧺','🎨','🧶','🏺','📷','🎭','🎬','🎵','🏛️','⛪','🎡','🎢','🌅','📚','🌳','⛰️','🏖️','🏊','🧘','💆','🛏️','🐶'];
 // First user-perceived character, so "🏳️‍🌈" or "👍🏽" count as one emoji.
 const firstChar=s=>{s=(s||'').trim();if(!s)return '';try{return [...new Intl.Segmenter().segment(s)][0].segment}catch(e){return [...s][0]}};
@@ -154,16 +158,57 @@ const fmtD=k=>k<1?Math.round(k*1000)+' m':(k<10?k.toFixed(1):Math.round(k)).toSt
 const starsHTML=n=>n?`<span class="stars" aria-label="${n} de 5">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'f':''}">★</i>`).join('')}</span>`:'<span class="nostar">Sin nota</span>';
 let tt;function toast(m,ms){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms||2600)}
 
+/* ---------- Opening hours ----------
+ * A small reader for the common forms of OSM's opening_hours ("Mo-Fr 09:00-14:00,17:00-20:00; Su off",
+ * "24/7", times past midnight). Anything fancier (months, holidays, sunrise…) returns null
+ * and the raw text is shown instead.
+ */
+const DAYS=['Mo','Tu','We','Th','Fr','Sa','Su'];
+function parseHours(txt){
+  txt=(txt||'').trim();if(!txt)return null;
+  if(txt==='24/7')return DAYS.map(()=>[[0,1440]]);
+  const week=DAYS.map(()=>null),hm=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
+  for(let rule of txt.split(';')){
+    rule=rule.trim();if(!rule)continue;
+    if(/^PH\b/.test(rule))continue;                       // public holidays: ignored
+    const m=rule.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:,(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)?(?:,PH)?\s*(.*)$/);
+    if(!m)return null;
+    const days=new Set();
+    if(!m[1])DAYS.forEach((_,i)=>days.add(i));
+    else for(const part of m[1].split(',')){const [a,b]=part.split('-').map(d=>DAYS.indexOf(d));for(let i=a;;i=(i+1)%7){days.add(i);if(i===(b<0||b==null?a:b))break}}
+    const t=m[2].trim();let iv;
+    if(/^(off|closed)$/i.test(t))iv=[];
+    else{
+      iv=[];for(const r of t.split(',')){const x=r.trim().match(/^(\d\d?:\d\d)-(\d\d?:\d\d)\+?$/);if(!x)return null;
+        let a=hm(x[1]),b=hm(x[2]);if(b<=a)b+=1440;iv.push([a,b])}
+    }
+    days.forEach(d=>week[d]=iv);                           // later rules win, as in OSM
+  }
+  return week.some(Boolean)?week.map(x=>x||[]):null;
+}
+// {open, text} for the given moment, or null when the hours are unknown or unreadable.
+function openState(p,now=new Date()){
+  const w=parseHours(p.hours);if(!w)return null;
+  const d=(now.getDay()+6)%7,m=now.getHours()*60+now.getMinutes(),f=x=>{x%=1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
+  const cur=w[d].find(([a,b])=>a<=m&&m<b)||w[(d+6)%7].map(([a,b])=>[a-1440,b-1440]).find(([a,b])=>a<=m&&m<b);
+  if(cur)return {open:true,text:cur[1]-cur[0]>=1440?'Abierto 24 horas':'Abierto · cierra a las '+f(cur[1])};
+  const later=w[d].filter(([a])=>a>m).sort((x,y)=>x[0]-y[0])[0];
+  if(later)return {open:false,text:'Cerrado · abre a las '+f(later[0])};
+  for(let k=1;k<=7;k++){const n=w[(d+k)%7];if(n.length){const a=n.slice().sort((x,y)=>x[0]-y[0])[0][0];
+    return {open:false,text:'Cerrado · abre '+(k===1?'mañana':['el lunes','el martes','el miércoles','el jueves','el viernes','el sábado','el domingo'][(d+k)%7])+' a las '+f(a)}}}
+  return {open:false,text:'Cerrado'};
+}
+
 /* ---------- Filtering & sorting ---------- */
 const ZONES=[['country','Países'],['region','Regiones'],['city','Ciudades']];
 function zoneOk(p){if(U.zone==='all')return true;const i=U.zone.indexOf(':');return p[U.zone.slice(0,i)]===U.zone.slice(i+1)}
 function filtered(){
   const q=U.q.trim().toLowerCase();
   const a=D.places.filter(p=>(!U.cats.length||U.cats.includes(p.cat))&&zoneOk(p)&&(U.status==='all'||p.status===U.status)
-    &&(!q||[p.name,p.address,p.city,p.region,p.country,p.notes].join(' ').toLowerCase().includes(q)));
+    &&(!q||[p.name,p.address,p.city,p.region,p.country,p.notes,p.who].join(' ').toLowerCase().includes(q)));
   if(U.sort==='near'&&me)a.sort((x,y)=>dd(x)-dd(y));
   else if(U.sort==='rating')a.sort((x,y)=>(y.rating||0)-(x.rating||0));
-  else if(U.sort==='name'||U.sort==='city'||U.sort==='cat')a.sort((x,y)=>x.name.localeCompare(y.name,'es'));
+  else if(U.sort==='name'||U.sort==='city'||U.sort==='cat'||U.sort==='who')a.sort((x,y)=>x.name.localeCompare(y.name,'es'));
   else a.sort((x,y)=>(y.created||0)-(x.created||0));
   return a;
 }
@@ -292,12 +337,12 @@ function renderZoneSel(){
   if(U.zone!=='all'){const i=U.zone.indexOf(':');if(!z[U.zone.slice(0,i)]?.has(U.zone.slice(i+1)))U.zone='all'}
   $('#zoneSel').innerHTML='<option value="all">Todas las zonas</option>'+ZONES.map(([k,t])=>z[k].size?`<optgroup label="${t}">${[...z[k]].sort((a,b)=>a.localeCompare(b,'es')).map(v=>{const val=k+':'+v;return `<option value="${esc(val)}"${U.zone===val?' selected':''}>${esc(v)}</option>`}).join('')}</optgroup>`:'').join('');
 }
+const card=p=>{const c=cat(p.cat),d=dd(p),where=p.city||p.region||p.country;return `<li><button class="card" data-id="${esc(p.id)}">${PH.has(p.id)?`<img class="thumb" src="${esc(PH.get(p.id))}" alt="">`:`<span class="emo" style="--c:${esc(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${where?' · '+esc(where):''}${d<Infinity?' · '+fmtD(d):''}${(o=>o?` · <span class="oh ${o.open?'on':''}">${o.open?'Abierto':'Cerrado'}</span>`:'')(openState(p))}</small>${p.notes?`<em>${esc(p.notes)}</em>`:''}</span><span class="rt">${starsHTML(p.rating)}<span class="st ${p.status==='been'?'been':''}">${p.status==='been'?'Ya fui':'Pendiente'}</span></span></button></li>`};
 function renderList(){
   const a=filtered();
   $('#count').textContent=a.length+(a.length===1?' sitio':' sitios');
-  const card=p=>{const c=cat(p.cat),d=dd(p),where=p.city||p.region||p.country;return `<li><button class="card" data-id="${esc(p.id)}">${PH.has(p.id)?`<img class="thumb" src="${esc(PH.get(p.id))}" alt="">`:`<span class="emo" style="--c:${esc(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${where?' · '+esc(where):''}${d<Infinity?' · '+fmtD(d):''}</small>${p.notes?`<em>${esc(p.notes)}</em>`:''}</span><span class="rt">${starsHTML(p.rating)}<span class="st ${p.status==='been'?'been':''}">${p.status==='been'?'Ya fui':'Pendiente'}</span></span></button></li>`};
-  // "Por ciudad" / "Por tipo" group the list under headings.
-  const key=U.sort==='city'?p=>p.city||'Sin ciudad':U.sort==='cat'?p=>cat(p.cat).name:null;
+  // "Por ciudad" / "Por tipo" / "Por persona" group the list under headings.
+  const key=U.sort==='city'?p=>p.city||'Sin ciudad':U.sort==='cat'?p=>cat(p.cat).name:U.sort==='who'?p=>p.who||'Sin recomendación':null;
   let html='';
   if(key){const g=new Map();a.forEach(p=>{const k=key(p);g.has(k)?g.get(k).push(p):g.set(k,[p])});
     [...g.keys()].sort((x,y)=>x.localeCompare(y,'es')).forEach(k=>{html+=`<li class="grp">${esc(k)} <small>${g.get(k).length}</small></li>`+g.get(k).map(card).join('')})}
@@ -305,19 +350,35 @@ function renderList(){
   $('#cards').innerHTML=a.length?html
    :D.places.length?'<li class="empty"><h3>Nada por aquí</h3>Prueba a quitar algún filtro.</li>'
    :'<li class="empty"><h3>Tu primera lista empieza aquí</h3>Toca <b>+</b> y pega el enlace de Google Maps de un sitio que te hayan recomendado.</li>';
+  renderAlbum();
+}
+// Album: the photos of the places that pass the filters, newest visit first, grouped by month.
+const when=p=>(p.visited&&Date.parse(p.visited))||p.created||0;
+const fmtDay=d=>{const [y,m,n]=d.split('-').map(Number);return new Date(y,m-1,n).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})};
+function renderAlbum(){
+  const a=filtered().filter(p=>PH.has(p.id)).sort((x,y)=>when(y)-when(x));
+  $('#acount').textContent=a.length+(a.length===1?' foto':' fotos');
+  let html='',last='';
+  for(const p of a){
+    const t=when(p),m=t?new Date(t).toLocaleDateString('es-ES',{month:'long',year:'numeric'}):'Sin fecha';
+    if(m!==last){last=m;html+=`<li class="grp">${esc(m[0].toUpperCase()+m.slice(1))}</li>`}
+    html+=`<li><button class="ph" data-id="${esc(p.id)}"><img src="${esc(PH.get(p.id))}" alt=""><span>${esc(p.name)}</span></button></li>`;
+  }
+  $('#album').innerHTML=html||(PH.size?'<li class="empty"><h3>Ninguna foto por aquí</h3>Prueba a quitar algún filtro.</li>'
+    :'<li class="empty"><h3>Tu álbum está vacío</h3>Cuando vayas a un sitio, edítalo y añade una foto: aparecerá aquí, ordenada por la fecha de tu visita.</li>');
 }
 function syncControls(){
   $('#q').value=U.q;$('#statusSel').value=U.status;$('#sortSel').value=U.sort;
   document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.view===U.view));
-  $('#listView').hidden=U.view!=='list';$('#locBtn').hidden=U.view!=='map';
+  $('#listView').hidden=U.view!=='list';$('#albumView').hidden=U.view!=='album';$('#locBtn').hidden=$('#nearBtn').hidden=U.view!=='map';
 }
 function renderAll(){renderCats();renderZoneSel();renderMap();renderList();syncControls();saveUI()}
 // Sidebar (wide screens only): open by default, can be folded away.
 function applySide(){document.body.classList.toggle('side-off',U.side==='off');setTimeout(()=>map.invalidateSize(),0)}
-function setView(v){U.view=v;syncControls();saveUI();if(v==='map')setTimeout(()=>map.invalidateSize(),0)}
+function setView(v){if(!['map','list','album'].includes(v))v='map';U.view=v;syncControls();saveUI();if(v==='map')setTimeout(()=>map.invalidateSize(),0)}
 
 /* ---------- Bottom sheet & place detail ---------- */
-function openSheet(html,keepScroll){const s=$('#sheet'),y=s.scrollTop;s.innerHTML='<div class="grab"></div>'+html;s.scrollTop=keepScroll?y:0;s.classList.add('on');$('#back').classList.add('on');armed=null}
+function openSheet(html,keepScroll){const s=$('#sheet'),y=s.scrollTop;s.dataset.pid='';s.innerHTML='<div class="grab"></div>'+html;s.scrollTop=keepScroll?y:0;s.classList.add('on');$('#back').classList.add('on');armed=null}
 function closeSheet(){$('#sheet').classList.remove('on');$('#back').classList.remove('on')}
 $('#back').onclick=closeSheet;
 
@@ -335,8 +396,12 @@ function openDetail(id){
     <span class="badge" style="--c:${esc(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
     <h2>${esc(p.name)}</h2>
     <p class="sub">${esc([p.address,p.city,p.country].filter(Boolean).join(' · ')||'Sin dirección')}${d<Infinity?' · a '+fmtD(d):''}</p>
+    ${p.hours?(o=>`<details class="hours"><summary>${o?`<span class="oh ${o.open?'on':''}">${esc(o.text)}</span>`:'🕒 Horario'}</summary><p>${esc(p.hours).replace(/;\s*/g,'<br>')}</p><small>Según OpenStreetMap. Puede no estar al día: si importa, confírmalo en Google Maps.</small></details>`)(openState(p)):''}
     <div class="rate" data-id="${esc(p.id)}">${[1,2,3,4,5].map(i=>`<button data-r="${i}" class="${i<=(p.rating||0)?'f':''}" aria-label="${i} estrellas">★</button>`).join('')}</div>
-    <div class="tog">${[['want','Pendiente'],['been','Ya he ido']].map(([v,t])=>`<button data-status="${v}" class="${p.status===v?'on':''}">${t}</button>`).join('')}</div>
+    <div class="tog" id="d-status">${[['want','Pendiente'],['been','Ya he ido']].map(([v,t])=>`<button data-status="${v}" class="${p.status===v?'on':''}">${t}</button>`).join('')}</div>
+    ${p.status==='been'?`<div class="diary"><span>${p.visited?'📅 Fuiste el '+esc(fmtDay(p.visited)):'📅 Sin fecha de visita'}</span>
+      <div class="tog sm" id="d-again"><span>¿Repetirías?</span>${[['yes','👍 Sí'],['no','👎 No']].map(([v,t])=>`<button data-again="${v}" class="${p.again===v?'on':''}">${t}</button>`).join('')}</div></div>`:''}
+    ${p.who?`<button class="who" id="d-who">👤 Te lo recomendó <b>${esc(p.who)}</b><small>Ver sus sitios</small></button>`:''}
     ${p.notes?`<div class="notes">${esc(p.notes)}</div>`:''}
     <div class="acts">
       <a class="${web?'':'off'}" href="${esc(web||'#')}" target="_blank" rel="noopener">Web</a>
@@ -345,9 +410,14 @@ function openDetail(id){
       ${src?`<a class="wide" href="${esc(src)}" target="_blank" rel="noopener">${esc(srcLabel(src))}</a>`:''}
     </div>
     <div class="row"><button class="btn" data-act="edit">Editar</button><button class="btn danger" data-act="del">Borrar</button></div>`);
-  const s=$('#sheet');
+  const s=$('#sheet');s.dataset.pid=id;
+  // Places saved before hours were stored: look them up once, in the background.
+  if(!p.hours&&!p._h&&p.lat!=null&&p.name){p._h=1;nomNear(p.name,p.lat,p.lng).then(r=>{const h=r&&r.extratags&&r.extratags.opening_hours;
+    if(h&&!p.hours){p.hours=h;save();renderList();if(s.classList.contains('on')&&s.dataset.pid===id)openDetail(id)}else save()}).catch(()=>{})}
   s.querySelectorAll('.rate button').forEach(b=>b.onclick=()=>{const r=+b.dataset.r;p.rating=p.rating===r?0:r;save();renderAll();openDetail(id)});
-  s.querySelectorAll('.tog button').forEach(b=>b.onclick=()=>{p.status=b.dataset.status;save();renderAll();openDetail(id)});
+  s.querySelectorAll('#d-status button').forEach(b=>b.onclick=()=>{p.status=b.dataset.status;if(p.status==='been'&&!p.visited)p.visited=today();save();renderAll();openDetail(id)});
+  s.querySelectorAll('#d-again button').forEach(b=>b.onclick=()=>{p.again=p.again===b.dataset.again?'':b.dataset.again;save();openDetail(id)});
+  const w=$('#d-who');if(w)w.onclick=()=>{U.q=p.who;U.sort='who';closeSheet();setView('list');renderAll()};
   s.querySelector('[data-act=edit]').onclick=()=>{draft=JSON.parse(JSON.stringify(p));draft._catAuto=false;openForm()};
   const del=s.querySelector('[data-act=del]');
   del.onclick=()=>{if(armed!=='del'){armed='del';del.textContent='Toca otra vez para borrar';return}D.places=D.places.filter(x=>x.id!==id);save();setPhoto(id,null);closeSheet();renderAll();toast('Sitio borrado')};
@@ -379,6 +449,9 @@ function adminFrom(a){
 }
 const NOM='https://nominatim.openstreetmap.org';
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+// Nominatim asks for at most 1 request per second: calls queue up behind each other.
+let nomNext=0;
+async function nomGet(u){const now=Date.now(),wait=Math.max(0,nomNext-now);nomNext=now+wait+1100;if(wait)await sleep(wait);return getJSON(u)}
 // Photon: fast search biased towards a point. Returns local names, so admin areas are filled later by Nominatim in Spanish.
 async function photon(q,b){
   const j=await getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${b.lat}&lon=${b.lng}&limit=6`);
@@ -388,10 +461,10 @@ async function photon(q,b){
 // Nominatim: the named place within ~400 m of a point, with extra tags (website).
 async function nomNear(name,lat,lng){
   const d=.004,vb=[lng-d,lat+d,lng+d,lat-d].join(',');
-  const j=await getJSON(`${NOM}/search?format=jsonv2&limit=1&addressdetails=1&extratags=1&accept-language=es&bounded=1&viewbox=${vb}&q=${encodeURIComponent(name)}`);
+  const j=await nomGet(`${NOM}/search?format=jsonv2&limit=1&addressdetails=1&extratags=1&accept-language=es&bounded=1&viewbox=${vb}&q=${encodeURIComponent(name)}`);
   return j[0]||null;
 }
-const nomReverse=(lat,lng)=>getJSON(`${NOM}/reverse?format=jsonv2&addressdetails=1&extratags=1&accept-language=es&zoom=18&lat=${lat}&lon=${lng}`);
+const nomReverse=(lat,lng)=>nomGet(`${NOM}/reverse?format=jsonv2&addressdetails=1&extratags=1&accept-language=es&zoom=18&lat=${lat}&lon=${lng}`);
 
 /* ---------- Add / edit form ---------- */
 function parseGmaps(url){
@@ -413,7 +486,7 @@ function splitPaste(t){
 }
 function newDraft(){
   return {id:null,name:'',cat:U.cats.length===1?U.cats[0]:'otro',rating:0,status:'want',web:'',gmaps:'',source:'',notes:'',
-    address:'',city:'',region:'',country:'',lat:null,lng:null,_catAuto:U.cats.length!==1,_auto:''};
+    address:'',city:'',region:'',country:'',lat:null,lng:null,who:'',visited:'',again:'',hours:'',_catAuto:U.cats.length!==1,_auto:''};
 }
 const setAuto=(msg,busy)=>{draft._auto=msg;draft._busy=!!busy;const el=$('#f-auto');if(el){el.textContent=msg;el.hidden=!msg;el.classList.toggle('busy',!!busy)}};
 
@@ -430,6 +503,7 @@ async function enrich(){
   set('address',a.address,'dirección');set('city',a.city,'ciudad');set('region',a.region);set('country',a.country,'país');
   const t=info.extratags||{};
   set('web',t.website||t['contact:website']||t.url||t['contact:instagram'],'web');
+  set('hours',t.opening_hours,'horario');
   const c=catFromOsm(info.category,info.type);
   if(c&&p._catAuto&&p.cat!==c){p.cat=c;got.push('tipo')}
   if(!p.name&&info.name){p.name=info.name;got.push('nombre')}
@@ -462,6 +536,22 @@ async function fromGoogle(text){
   }
   await autoFill();
 }
+// Pasted or shared text: a video link (reel, TikTok…) goes to "Dónde lo descubriste",
+// a map link fills the place, and plain text is searched as the place's name.
+const SOCIAL=/^https?:\/\/([^/]+\.)?(instagram\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch|threads\.net|pinterest\.[a-z.]+|pin\.it|x\.com|twitter\.com)\//i;
+function takeText(t){
+  const p=draft;t=(t||'').trim();if(!p||!t)return;
+  const soc=(t.match(/https?:\/\/\S+/g)||[]).find(u=>SOCIAL.test(u)),rest=(soc?t.replace(soc,' '):t).trim();
+  if(soc){p.source=soc;$('#f-gmaps').value=''}
+  if(/https?:\/\//.test(rest)){openForm(true);fromGoogle(rest);return}
+  if(soc){
+    p._auto=p.lat!=null?'Enlace del vídeo guardado en «Dónde lo descubriste».':'Enlace del vídeo guardado en «Dónde lo descubriste». Ahora dime qué sitio es: pega su enlace de Google Maps o búscalo por el nombre en Ubicación.';
+    p._busy=false;openForm(true);return;
+  }
+  // Plain text (e.g. a name shared from a note): use it as the name and search for it.
+  if(!p.name)p.name=rest.split('\n')[0].slice(0,120);
+  openForm(true);$('#geoQ').value=p.name;geoSearch();
+}
 function applyItem(it){
   Object.assign(draft,{lat:+it.lat.toFixed(6),lng:+it.lng.toFixed(6)});
   if(!draft.address)draft.address=it.address;if(!draft.city)draft.city=it.city;
@@ -473,8 +563,8 @@ function openForm(keep){
   openSheet(`
     <h2>${p.id?'Editar sitio':'Nuevo sitio'}</h2>
     <form id="f" novalidate>
-      <label for="f-gmaps">Enlace de Google Maps</label>
-      <textarea id="f-gmaps" rows="2" placeholder="Pega aquí lo que copias con Compartir en Google Maps y relleno el resto">${esc(p.gmaps)}</textarea>
+      <div class="lrow"><label for="f-gmaps">Enlace de Google Maps, Instagram o TikTok</label>${navigator.clipboard&&navigator.clipboard.readText?'<button type="button" class="btn" id="f-paste">📋 Pegar</button>':''}</div>
+      <textarea id="f-gmaps" rows="2" placeholder="Pega aquí lo que copias con Compartir y relleno el resto">${esc(p.gmaps)}</textarea>
       <p class="auto ${p._busy?'busy':''}" id="f-auto" role="status"${p._auto?'':' hidden'}>${esc(p._auto)}</p>
       ${alts.length?`<p class="hint">¿No es este? Otros resultados:</p><ul id="altRes">${alts.map((it,i)=>`<li><button type="button" data-a="${i}"><b>${esc(it.name)}</b>${esc([it.address,it.city].filter(Boolean).join(', '))}</button></li>`).join('')}</ul>`:''}
 
@@ -506,15 +596,29 @@ function openForm(keep){
       <label for="f-web">Página web o Instagram</label>
       <input id="f-web" data-f="web" type="url" value="${esc(p.web)}" placeholder="https://…" inputmode="url">
 
+      <label for="f-hours">Horario</label>
+      <input id="f-hours" data-f="hours" value="${esc(p.hours)}" placeholder="Mo-Fr 09:00-14:00,17:00-20:00; Sa 10:00-14:00; Su off" autocomplete="off">
+      <p class="hint">Se rellena solo desde OpenStreetMap cuando lo tiene. Días: Mo Tu We Th Fr Sa Su.</p>
+
       <label for="f-source">Dónde lo descubriste</label>
       <input id="f-source" data-f="source" type="url" value="${esc(p.source)}" placeholder="Enlace al reel, TikTok o post" inputmode="url">
+
+      <label for="f-who">Quién te lo recomendó</label>
+      <input id="f-who" data-f="who" list="f-people" value="${esc(p.who)}" placeholder="Ej. Laura, mi hermana, @cuenta" autocomplete="off">
+      <datalist id="f-people">${people().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
 
       <label>Valoración</label>
       <div class="rate" id="f-rate">${[1,2,3,4,5].map(i=>`<button type="button" data-r="${i}" class="${i<=(p.rating||0)?'f':''}" aria-label="${i} estrellas">★</button>`).join('')}</div>
       <div class="tog" id="f-status">${[['want','Pendiente'],['been','Ya he ido']].map(([v,t])=>`<button type="button" data-status="${v}" class="${p.status===v?'on':''}">${t}</button>`).join('')}</div>
+      <div id="f-diary"${p.status==='been'?'':' hidden'}>
+        <label for="f-visited">Fecha de la visita</label>
+        <input id="f-visited" data-f="visited" type="date" value="${esc(p.visited)}" max="${today()}">
+        <label>¿Repetirías?</label>
+        <div class="tog" id="f-again">${[['yes','👍 Sí'],['no','👎 No']].map(([v,t])=>`<button type="button" data-again="${v}" class="${p.again===v?'on':''}">${t}</button>`).join('')}</div>
+      </div>
 
       <label for="f-notes">Notas</label>
-      <textarea id="f-notes" data-f="notes" rows="3" placeholder="Quién te lo recomendó, qué pedir, horarios…">${esc(p.notes)}</textarea>
+      <textarea id="f-notes" data-f="notes" rows="3" placeholder="Qué pedir, horarios, con quién ir…">${esc(p.notes)}</textarea>
 
       <div class="row" style="margin-top:20px"><button type="button" class="btn" id="f-cancel">Cancelar</button><button type="submit" class="btn main">Guardar</button></div>
     </form>`,keep);
@@ -523,7 +627,7 @@ function openForm(keep){
   let deb;
   $('#f-gmaps').addEventListener('input',e=>{const v=e.target.value;clearTimeout(deb);
     if(!v.trim()){draft.gmaps='';lastPaste='';return}
-    deb=setTimeout(()=>{if(/https?:\/\//.test(v))fromGoogle(v);else draft.gmaps=v.trim()},400)});
+    deb=setTimeout(()=>{if(/https?:\/\//.test(v))takeText(v);else draft.gmaps=v.trim()},400)});
   s.querySelectorAll('#altRes button').forEach(b=>b.onclick=()=>{const it=alts[+b.dataset.a];
     Object.assign(draft,{address:'',city:'',region:'',country:'',web:draft.web});draft.lat=null;applyItem(it);draft._alts=[];openForm(true);autoFill()});
   $('#f-cat').onchange=e=>{draft.cat=e.target.value;draft._catAuto=false};
@@ -533,7 +637,11 @@ function openForm(keep){
     const c=addCat(v,$('#f-cate').dataset.v);
     draft.cat=c.id;draft._catAuto=false;openForm(true);toast('Tipo “'+v+'” creado')};
   s.querySelectorAll('#f-rate button').forEach(b=>b.onclick=()=>{const r=+b.dataset.r;draft.rating=draft.rating===r?0:r;s.querySelectorAll('#f-rate button').forEach(x=>x.classList.toggle('f',+x.dataset.r<=draft.rating))});
-  s.querySelectorAll('#f-status button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.status;s.querySelectorAll('#f-status button').forEach(x=>x.classList.toggle('on',x===b))});
+  s.querySelectorAll('#f-status button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.status;s.querySelectorAll('#f-status button').forEach(x=>x.classList.toggle('on',x===b));
+    const been=draft.status==='been';$('#f-diary').hidden=!been;if(been&&!draft.visited){draft.visited=today();$('#f-visited').value=draft.visited}});
+  s.querySelectorAll('#f-again button').forEach(b=>b.onclick=()=>{draft.again=draft.again===b.dataset.again?'':b.dataset.again;s.querySelectorAll('#f-again button').forEach(x=>x.classList.toggle('on',x.dataset.again===draft.again))});
+  const pa=$('#f-paste');if(pa)pa.onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}
+    if(t.trim())takeText(t);else toast('No hay nada copiado. Copia el enlace con Compartir → Copiar enlace')};
   $('#geoGo').onclick=geoSearch;
   $('#geoQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();geoSearch()}});
   $('#pickMap').onclick=startPick;
@@ -597,7 +705,7 @@ const CFG=window.MIS_SITIOS_CONFIG||{};
 // `var` so save() can safely call scheduleSync() before this section has run.
 var sb=null,session=null,syncing=false,again=false,syncT=null,syncErr=false;
 try{if(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{flowType:'pkce',persistSession:true,detectSessionInUrl:true}})}catch(e){sb=null}
-const PLACE_COLS=['name','cat','rating','status','web','gmaps','source','notes','address','city','region','country','lat','lng'];
+const PLACE_COLS=['name','cat','rating','status','web','gmaps','source','notes','address','city','region','country','lat','lng','who','visited','again','hours'];
 const rowP=p=>{const r={user_id:session.user.id,id:p.id,photo_v:p.photoV||0,created:p.created||0,updated:p.updated||0,deleted:false};PLACE_COLS.forEach(k=>r[k]=p[k]??null);r.rating=p.rating||0;r.status=p.status||'want';r.name=p.name||'';return r};
 const placeFromRow=r=>{const p={id:r.id,photoV:+r.photo_v||0,created:+r.created||0,updated:+r.updated||0};PLACE_COLS.forEach(k=>p[k]=r[k]??(k==='lat'||k==='lng'?null:''));p.rating=r.rating||0;p.status=r.status||'want';return p};
 const rowC=(c,i)=>({user_id:session.user.id,id:c.id,name:c.name||'',color:c.color||'#94a3b8',emoji:c.emoji||'📍',position:i,updated:c.updated||0,deleted:false});
@@ -711,6 +819,8 @@ function openSettings(){
     <div>${D.cats.map((c,i)=>`<div class="mng erow"><button class="ebtn" data-ci="${i}" data-v="${esc(emo(c))}" aria-label="Cambiar emoji">${esc(emo(c))}</button><input type="color" data-cc="${i}" value="${esc(c.color)}" aria-label="Color"><input data-cn="${i}" value="${esc(c.name)}" aria-label="Nombre del tipo"><button class="x" data-dc="${i}" aria-label="Borrar tipo">×</button></div>`).join('')}</div>
     <div class="row erow"><button class="ebtn" id="s-newe" data-v="📍" aria-label="Elegir emoji">📍</button><input id="s-newc" placeholder="Nuevo tipo (ej. Floristerías)"><button class="btn" id="s-addc" style="flex:none">Añadir</button></div>
     ${emojiGrid()}
+    <h3>Guardar desde Instagram, TikTok o Google Maps</h3>
+    <p class="hint" style="margin:0">En Android, con la app instalada en la pantalla de inicio, toca <b>Compartir</b> en el reel o en el sitio y elige <b>Mis sitios</b>.<br>En iPhone: toca <b>Compartir → Copiar enlace</b>, abre la app, toca <b>+</b> y luego <b>📋 Pegar</b>.</p>
     <h3>Apariencia</h3>
     <div class="tog" id="s-theme">${[['auto','Automático'],['light','Claro'],['dark','Oscuro']].map(([k,t])=>`<button data-th="${k}" class="${U.theme===k?'on':''}">${t}</button>`).join('')}</div>
     <h3>Estilo del mapa</h3>
@@ -747,6 +857,103 @@ $('#impFile').onchange=async e=>{
   }catch(err){toast('Ese archivo no es una copia válida')}
 };
 
+/* ---------- Nearby: pending places around you ---------- */
+// Respects the type filter (e.g. only cafés) but ignores the rest: the question is "what can I visit now?".
+function openNear(){
+  if(!me){locate(openNear);return}
+  const a=D.places.filter(p=>p.status==='want'&&p.lat!=null&&(!U.cats.length||U.cats.includes(p.cat))).sort((x,y)=>dd(x)-dd(y));
+  const close=a.filter(p=>dd(p)<=2),openOnes=close.filter(p=>openState(p)?.open),pool=openOnes.length?openOnes:close.length?close:a.slice(0,5);
+  openSheet(`<h2>Pendientes cerca</h2>
+    <p class="sub">${a.length?(close.length?`${close.length} ${close.length===1?'sitio pendiente':'sitios pendientes'} a menos de 2 km.`:'Nada pendiente a menos de 2 km. Estos son los más cercanos.'):'No tienes sitios pendientes'+(U.cats.length?' de estos tipos.':'.')}${openOnes.length?` ${openOnes.length} ${openOnes.length===1?'está abierto':'están abiertos'} ahora.`:''}${U.cats.length?' Solo de los tipos que tienes elegidos.':''}</p>
+    ${a.length?'<div class="row"><button class="btn main" id="n-rand">🎲 Sorpréndeme</button></div>':''}
+    <ul id="n-list" class="cards">${(close.length?close:a).slice(0,close.length?20:5).map(card).join('')}</ul>`);
+  const s=$('#sheet');
+  s.querySelector('#n-list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openDetail(b.dataset.id)};
+  const r=$('#n-rand');if(r)r.onclick=()=>openDetail(pool[Math.floor(Math.random()*pool.length)].id);
+}
+
+/* ---------- Share a selection by link ----------
+ * The places (no photos) travel inside the link itself, compressed in the #fragment,
+ * so no server is involved and nothing is sent anywhere until the person shares the link.
+ */
+const b64u=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function packShare(o){
+  const raw=new TextEncoder().encode(JSON.stringify(o));
+  if(!window.CompressionStream)return 'j'+b64u(raw);
+  const z=new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return 'z'+b64u(new Uint8Array(await new Response(z).arrayBuffer()));
+}
+async function unpackShare(t){
+  let bytes=unb64u(t.slice(1));
+  if(t[0]==='z'){
+    // Read at most 2 MB, so a crafted link cannot exhaust memory.
+    const rd=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(),parts=[];let n=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;n+=value.length;if(n>2e6){rd.cancel();throw new Error('too big')}parts.push(value)}
+    bytes=new Uint8Array(n);let o=0;for(const v of parts){bytes.set(v,o);o+=v.length}
+  }else if(t[0]!=='j')throw new Error('format');
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+const MAX_SHARE=150;
+function openShareOut(){
+  const a=filtered();if(!a.length){toast('No hay sitios que compartir con estos filtros');return}
+  openSheet(`<h2>Compartir sitios</h2>
+    <p class="sub">Vas a compartir ${a.length>MAX_SHARE?`los ${MAX_SHARE} primeros de los ${a.length}`:a.length===1?'el sitio':`los ${a.length} sitios`} que ves ahora en la lista, con tus filtros. Quien abra el enlace podrá verlos y añadirlos a su app.</p>
+    <label for="sh-name">Tu nombre</label>
+    <input id="sh-name" value="${esc(U.myName||'')}" placeholder="Para que sepan quién se los recomienda" autocomplete="name">
+    <div class="checks" style="margin-top:12px"><label><input type="checkbox" id="sh-notes"> Incluir mis notas</label><label><input type="checkbox" id="sh-rate"> Incluir mis estrellas</label></div>
+    <p class="hint">No se comparten tus fotos, ni quién te los recomendó, ni nada de tu cuenta.</p>
+    <div class="row" style="margin-top:16px"><button class="btn main" id="sh-go">Compartir enlace</button></div>`);
+  $('#sh-go').onclick=async()=>{
+    const by=$('#sh-name').value.trim().slice(0,60),notes=$('#sh-notes').checked,rate=$('#sh-rate').checked;
+    U.myName=by;saveUI();
+    const list=a.slice(0,MAX_SHARE),ci=new Map(),c=[];
+    const p=list.map(x=>{const k=cat(x.cat);if(!ci.has(x.cat)){ci.set(x.cat,c.length);c.push([k.name,emo(k),k.color])}
+      return [x.name,ci.get(x.cat),x.lat,x.lng,x.address||'',x.city||'',x.region||'',x.country||'',x.gmaps||'',x.web||'',x.source||'',notes?x.notes||'':'',rate?x.rating||0:0,x.hours||'']});
+    let url;try{url=location.origin+location.pathname+'#s='+await packShare({v:1,by,c,p})}catch(e){toast('No se ha podido crear el enlace');return}
+    const title=(by?by+' te recomienda ':'Te recomiendo ')+list.length+(list.length===1?' sitio':' sitios');
+    if(navigator.share){try{await navigator.share({title,text:title,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(url);toast('Enlace copiado. Pégalo en WhatsApp o donde quieras')}catch(e){toast('No se ha podido copiar el enlace')}
+  };
+}
+// Everything in a shared link comes from someone else: validate and trim it before use.
+const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+const num=(v,lo,hi)=>typeof v==='number'&&isFinite(v)&&v>=lo&&v<=hi?v:null;
+function readShare(d){
+  if(!d||d.v!==1||!Array.isArray(d.p))throw new Error('format');
+  const cs=(Array.isArray(d.c)?d.c:[]).slice(0,100).map(x=>Array.isArray(x)?{name:str(x[0],60)||'Otros',emoji:firstChar(str(x[1],20))||'📍'}:{name:'Otros',emoji:'📍'});
+  const ps=d.p.slice(0,MAX_SHARE).filter(Array.isArray).map(x=>{const lat=num(x[2],-90,90),lng=num(x[3],-180,180),ok=lat!=null&&lng!=null;
+    return {name:str(x[0],120),c:cs[x[1]]||{name:'Otros',emoji:'📍'},lat:ok?lat:null,lng:ok?lng:null,address:str(x[4],200),city:str(x[5],100),region:str(x[6],100),country:str(x[7],100),
+      gmaps:str(x[8],2000),web:str(x[9],500),source:str(x[10],500),notes:str(x[11],2000),rating:Math.round(num(x[12],0,5)||0),hours:str(x[13],300)}}).filter(p=>p.name);
+  return {by:str(d.by,60),places:ps};
+}
+const isDup=p=>D.places.some(x=>x.name.toLowerCase()===p.name.toLowerCase()&&(x.lat==null||p.lat==null||dist(x,p)<.3));
+function openShareIn(d){
+  const {by,places}=d,fresh=places.filter(p=>!isDup(p)),who=by||'Alguien';
+  if(!places.length){toast('Ese enlace no tiene sitios');return}
+  openSheet(`<h2>${esc(who)} te recomienda ${places.length} ${places.length===1?'sitio':'sitios'}</h2>
+    <p class="sub">${fresh.length?`Se añadirán como pendientes${by?', con «'+esc(by)+'» como quien te los recomendó':''}.`:'Ya los tienes todos guardados.'}</p>
+    <ul class="shlist">${places.map(p=>`<li class="${isDup(p)?'dup':''}"><span class="e">${esc(p.c.emoji)}</span><span><b>${esc(p.name)}</b><small>${esc([p.c.name,p.city].filter(Boolean).join(' · '))}${isDup(p)?' · Ya lo tienes':''}</small></span></li>`).join('')}</ul>
+    <div class="row" style="margin-top:16px"><button class="btn" id="si-no">Ahora no</button>${fresh.length?`<button class="btn main" id="si-add">Añadir ${fresh.length}</button>`:''}</div>`);
+  $('#si-no').onclick=closeSheet;
+  const add=$('#si-add');if(add)add.onclick=()=>{
+    const now=Date.now();
+    fresh.forEach((p,i)=>{const c=addCat(p.c.name,p.c.emoji),stars=p.rating?`${'★'.repeat(p.rating)}${'☆'.repeat(5-p.rating)} según ${who}`:'';
+      D.places.push({id:uid(),name:p.name,cat:c.id,rating:0,status:'want',web:p.web,gmaps:p.gmaps,source:p.source,notes:[p.notes,stars].filter(Boolean).join('\n'),
+        address:p.address,city:p.city,region:p.region,country:p.country,lat:p.lat,lng:p.lng,who:by,visited:'',again:'',hours:p.hours,created:now+i})});
+    save();renderAll();fitAll();closeSheet();toast(`Añadidos ${fresh.length} ${fresh.length===1?'sitio':'sitios'}`);backfill();
+  };
+}
+// Links opened from outside: "#s=…" (a shared selection) and "?share_text=…" (Android share sheet).
+async function handleIncoming(){
+  const h=location.hash,q=new URLSearchParams(location.search);
+  const shared=['share_title','share_text','share_url'].map(k=>q.get(k)||'').filter(Boolean).join('\n');
+  if(h.startsWith('#s=')||shared)history.replaceState(null,'',location.pathname);
+  if(h.startsWith('#s=')){try{openShareIn(readShare(await unpackShare(h.slice(3))))}catch(e){toast('Ese enlace de sitios no es válido o está incompleto',4000)}}
+  else if(shared){endPick();lastPaste='';draft=newDraft();openForm();takeText(shared)}
+}
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#s='))handleIncoming()});
+
 /* ---------- Event wiring & boot ---------- */
 $('#sideList').onclick=e=>{if(e.target.closest('[data-add]')){openCats(true);return}const b=e.target.closest('[data-cat]');if(b)toggleCat(b.dataset.cat)};
 $('#catBtn').onclick=()=>openCats();  // not openCats directly: the click event would count as "adding"
@@ -756,7 +963,9 @@ $('#zoneSel').onchange=e=>{U.zone=e.target.value;renderAll();if(U.view==='map')f
 $('#q').oninput=e=>{U.q=e.target.value;renderMap();renderList();saveUI()};
 $('#statusSel').onchange=e=>{U.status=e.target.value;renderAll()};
 $('#sortSel').onchange=e=>{U.sort=e.target.value;if(U.sort==='near'&&!me)locate(renderAll);renderAll()};
-$('#cards').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openDetail(b.dataset.id)};
+$('#cards').onclick=$('#album').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openDetail(b.dataset.id)};
+$('#nearBtn').onclick=()=>openNear();
+$('#shareBtn').onclick=openShareOut;
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setView(b.dataset.view));
 $('#addBtn').onclick=()=>{endPick();lastPaste='';draft=newDraft();openForm()};
 $('#setBtn').onclick=openSettings;
@@ -772,5 +981,5 @@ photoDB.loadAll().then(()=>{
   if(ch)save();if(PH.size)renderList();
 }).catch(()=>{});
 locate(()=>{map.setView([me.lat,me.lng],14);renderList()},true,fitAll);
-backfill();
+backfill();handleIncoming();
 })();

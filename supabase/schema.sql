@@ -22,12 +22,22 @@ create table if not exists public.places (
   country   text,
   lat       double precision,
   lng       double precision,
+  who       text,                       -- who recommended it
+  visited   text,                       -- date of the visit, YYYY-MM-DD
+  again     text,                       -- would go back: '', 'yes' or 'no'
+  hours     text,                       -- opening hours, OSM syntax
   photo_v   bigint not null default 0,  -- photo version (0 = no photo)
   created   bigint not null default 0,  -- epoch ms
   updated   bigint not null default 0,  -- epoch ms, last write wins
   deleted   boolean not null default false,
   primary key (user_id, id)
 );
+
+-- Columns added after the first version (safe to run again on an existing database).
+alter table public.places add column if not exists who     text;
+alter table public.places add column if not exists visited text;
+alter table public.places add column if not exists again   text;
+alter table public.places add column if not exists hours   text;
 
 -- Categories -----------------------------------------------------------------
 create table if not exists public.categories (
