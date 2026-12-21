@@ -22,6 +22,7 @@
 const $=s=>document.querySelector(s);
 const KEY='mis-sitios-v1',UIKEY='mis-sitios-ui-v1',CATS_V=3;
 // A short starting set for new users; anyone can add their own types (e.g. "Tiendas vintage").
+const DEF_CATS_EN={rest:'Restaurants',cafe:'Cafés & sweets',bar:'Bars',tienda:'Shops',museo:'Culture & fun',naturaleza:'Outdoors',alojamiento:'Stays',otro:'Other'};
 const DEF_CATS=[
   {id:'rest',name:'Restaurantes',color:'#ef4444',emoji:'🍽️'},
   {id:'cafe',name:'Cafeterías y dulces',color:'#a16207',emoji:'☕'},
@@ -33,8 +34,14 @@ const DEF_CATS=[
   {id:'otro',name:'Otros',color:'#94a3b8',emoji:'📍'}];
 const PALETTE=['#e11d48','#7c3aed','#0d9488','#ca8a04','#9333ea','#16a34a','#dc2626','#0284c7','#d97706','#4d7c0f'];
 // Default categories start with updated=0 so that, on first sign-in, the user's cloud versions win.
-const fresh=()=>({places:[],cats:DEF_CATS.map(c=>({...c,updated:0})),catsV:CATS_V});
+const fresh=()=>({places:[],cats:DEF_CATS.map(c=>({...c,name:EN?DEF_CATS_EN[c.id]:c.name,updated:0})),catsV:CATS_V});
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+// Language: the saved choice ('es' or 'en', in the UI state) or the device's. Every visible text is
+// written in both languages where it is used, with T(spanish, english), so none can go missing.
+const LANG=(l=>l==='es'||l==='en'?l:((navigator.language||'es').toLowerCase().startsWith('es')?'es':'en'))((load(UIKEY)||{}).lang);
+const EN=LANG==='en',T=(es,en)=>EN?en:es,LOC=EN?'en-GB':'es-ES';
+const nPlaces=n=>n+' '+(EN?(n===1?'place':'places'):(n===1?'sitio':'sitios'));
+document.documentElement.lang=LANG;
 let D=load(KEY)||fresh();
 let U=Object.assign({view:'map',cats:[],zone:'all',status:'all',sort:'recent',q:'',mapStyle:'soft',theme:'auto'},load(UIKEY)||{});
 // Type filter: U.cats lists the selected type ids; empty means all types. (Older versions kept one id in U.cat.)
@@ -62,7 +69,7 @@ function stamp(){
     for(const id in S.seen[t])if(!live.has(id))delete S.seen[t][id];
   }
 }
-function save(){stamp();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('No se ha podido guardar')}if(typeof scheduleSync==='function')scheduleSync()}
+function save(){stamp();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast(T('No se ha podido guardar','Could not save'))}if(typeof scheduleSync==='function')scheduleSync()}
 const saveUI=()=>{try{localStorage.setItem(UIKEY,JSON.stringify(U))}catch(e){}};
 
 // Merge new default categories into existing data once, keeping "Otros" last.
@@ -86,7 +93,7 @@ delete U.list;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const cat=id=>D.cats.find(c=>c.id===id)||{name:'Sin categoría',color:'#94a3b8'};
+const cat=id=>D.cats.find(c=>c.id===id)||{name:T('Sin categoría','No type'),color:'#94a3b8'};
 const emo=c=>c.emoji||'📍';
 // Everyone who has recommended a place, most frequent first.
 const people=()=>{const n=new Map();D.places.forEach(p=>{const w=(p.who||'').trim();if(w)n.set(w,(n.get(w)||0)+1)});return [...n.keys()].sort((a,b)=>n.get(b)-n.get(a)||a.localeCompare(b,'es'))};
@@ -96,16 +103,16 @@ const firstChar=s=>{s=(s||'').trim();if(!s)return '';try{return [...new Intl.Seg
 // Full emoji picker (all emojis, Spanish search and categories), loaded on first use.
 // The short list above is the fallback when the picker cannot load (e.g. offline).
 const EPK='https://cdn.jsdelivr.net/npm/emoji-picker-element@1.29.1/';
-const EDATA='https://cdn.jsdelivr.net/npm/emoji-picker-element-data@1.8.0/es/cldr/data.json';
+const EDATA=`https://cdn.jsdelivr.net/npm/emoji-picker-element-data@1.8.0/${EN?'en':'es'}/cldr/data.json`;
 let pickerLib=null;
 async function newPicker(){
-  pickerLib=pickerLib||Promise.all([import(EPK+'picker.js'),import(EPK+'i18n/es.js')]);
-  const [{default:Picker},{default:es}]=await pickerLib;
-  const p=new Picker({locale:'es',dataSource:EDATA,i18n:es});
+  pickerLib=pickerLib||Promise.all([import(EPK+'picker.js'),import(EPK+'i18n/'+LANG+'.js')]);
+  const [{default:Picker},{default:i18n}]=await pickerLib;
+  const p=new Picker({locale:LANG,dataSource:EDATA,i18n});
   const t=document.documentElement.dataset.theme;if(t)p.classList.add(t);
   return p;
 }
-const emojiGrid=()=>`<div class="egrid" hidden><div class="epk"></div><div class="efb" hidden><div class="eg">${EMOJIS.map(e=>`<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div><input placeholder="O escribe otro con el teclado de emojis" aria-label="Otro emoji"></div></div>`;
+const emojiGrid=()=>`<div class="egrid" hidden><div class="epk"></div><div class="efb" hidden><div class="eg">${EMOJIS.map(e=>`<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div><input placeholder="${T('O escribe otro con el teclado de emojis','Or type another with the emoji keyboard')}" aria-label="${T('Otro emoji','Other emoji')}"></div></div>`;
 // Emoji buttons (.ebtn inside an .erow) open the shared grid under their row.
 function wireEmoji(root,onPick){
   const g=root.querySelector('.egrid');let cur=null,ready=false;
@@ -139,7 +146,7 @@ const photoDB=(()=>{
     async loadAll(){const keys=await run('readonly',s=>s.getAllKeys()),vals=await run('readonly',s=>s.getAll());keys.forEach((k,i)=>PH.set(k,vals[i]))}
   };
 })();
-async function setPhoto(id,url){try{if(url){PH.set(id,url);await photoDB.set(id,url)}else{PH.delete(id);await photoDB.del(id)}}catch(e){toast('No se ha podido guardar la foto')}}
+async function setPhoto(id,url){try{if(url){PH.set(id,url);await photoDB.set(id,url)}else{PH.delete(id);await photoDB.del(id)}}catch(e){toast(T('No se ha podido guardar la foto','Could not save the photo'))}}
 // Resize to max 1000 px and re-encode as JPEG so each photo stays around 100 KB.
 async function shrink(file){
   const url=URL.createObjectURL(file);
@@ -155,7 +162,7 @@ const hero=(c,photo,cls='')=>photo?`<div class="hero ${cls}"><img src="${esc(pho
 function dist(a,b){const r=x=>x*Math.PI/180,R=6371,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 const dd=p=>me&&p.lat!=null?dist(me,p):Infinity;
 const fmtD=k=>k<1?Math.round(k*1000)+' m':(k<10?k.toFixed(1):Math.round(k)).toString().replace('.',',')+' km';
-const starsHTML=n=>n?`<span class="stars" aria-label="${n} de 5">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'f':''}">★</i>`).join('')}</span>`:'<span class="nostar">Sin nota</span>';
+const starsHTML=n=>n?`<span class="stars" aria-label="${n} ${T('de','of')} 5">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'f':''}">★</i>`).join('')}</span>`:`<span class="nostar">${T('Sin nota','No rating')}</span>`;
 let tt;function toast(m,ms){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms||2600)}
 
 /* ---------- Opening hours ----------
@@ -191,16 +198,17 @@ function openState(p,now=new Date()){
   const w=parseHours(p.hours);if(!w)return null;
   const d=(now.getDay()+6)%7,m=now.getHours()*60+now.getMinutes(),f=x=>{x%=1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
   const cur=w[d].find(([a,b])=>a<=m&&m<b)||w[(d+6)%7].map(([a,b])=>[a-1440,b-1440]).find(([a,b])=>a<=m&&m<b);
-  if(cur)return {open:true,text:cur[1]-cur[0]>=1440?'Abierto 24 horas':'Abierto · cierra a las '+f(cur[1])};
+  if(cur)return {open:true,text:cur[1]-cur[0]>=1440?T('Abierto 24 horas','Open 24 hours'):T('Abierto · cierra a las ','Open · closes at ')+f(cur[1])};
   const later=w[d].filter(([a])=>a>m).sort((x,y)=>x[0]-y[0])[0];
-  if(later)return {open:false,text:'Cerrado · abre a las '+f(later[0])};
+  if(later)return {open:false,text:T('Cerrado · abre a las ','Closed · opens at ')+f(later[0])};
   for(let k=1;k<=7;k++){const n=w[(d+k)%7];if(n.length){const a=n.slice().sort((x,y)=>x[0]-y[0])[0][0];
-    return {open:false,text:'Cerrado · abre '+(k===1?'mañana':['el lunes','el martes','el miércoles','el jueves','el viernes','el sábado','el domingo'][(d+k)%7])+' a las '+f(a)}}}
-  return {open:false,text:'Cerrado'};
+    const day=k===1?T('mañana','tomorrow'):(EN?['on Monday','on Tuesday','on Wednesday','on Thursday','on Friday','on Saturday','on Sunday']:['el lunes','el martes','el miércoles','el jueves','el viernes','el sábado','el domingo'])[(d+k)%7];
+    return {open:false,text:T('Cerrado · abre ','Closed · opens ')+day+T(' a las ',' at ')+f(a)}}}
+  return {open:false,text:T('Cerrado','Closed')};
 }
 
 /* ---------- Filtering & sorting ---------- */
-const ZONES=[['country','Países'],['region','Regiones'],['city','Ciudades']];
+const ZONES=[['country',T('Países','Countries')],['region',T('Regiones','Regions')],['city',T('Ciudades','Cities')]];
 function zoneOk(p){if(U.zone==='all')return true;const i=U.zone.indexOf(':');return p[U.zone.slice(0,i)]===U.zone.slice(i+1)}
 function filtered(){
   const q=U.q.trim().toLowerCase();
@@ -221,7 +229,7 @@ const map=L.map('map',{zoomControl:false}).setView([37.9922,-1.1307],13);
 //   color = Liberty, a fuller-colour style
 // Falls back to standard OpenStreetMap raster tiles if the libraries are unavailable.
 // Dark mode is a CSS filter on either layer.
-const MAP_STYLES={soft:['Suave','positron'],gray:['Gris','positron'],color:['Colorido','liberty']};
+const MAP_STYLES={soft:[T('Suave','Soft'),'positron'],gray:[T('Gris','Grey'),'positron'],color:[T('Colorido','Colourful'),'liberty']};
 if(!MAP_STYLES[U.mapStyle])U.mapStyle='soft';
 const styleUrl=()=>'https://tiles.openfreemap.org/styles/'+MAP_STYLES[U.mapStyle][1];
 let base=null,gl=null;
@@ -261,14 +269,14 @@ function renderMap(){
 }
 function fitAll(){const pts=filtered().filter(p=>p.lat!=null).map(p=>[p.lat,p.lng]);if(pts.length)map.fitBounds(pts,{padding:[50,50],maxZoom:15})}
 function drawMe(){if(!me)return;if(meMk)meMk.setLatLng([me.lat,me.lng]);else meMk=L.marker([me.lat,me.lng],{interactive:false,icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map)}
-const DENIED='La ubicación está bloqueada. En Safari: botón de la izquierda de la barra de direcciones → Ajustes del sitio web → Ubicación → Permitir.';
+const DENIED=T('La ubicación está bloqueada. En Safari: botón de la izquierda de la barra de direcciones → Ajustes del sitio web → Ubicación → Permitir.','Location is blocked. In Safari: button on the left of the address bar → Website Settings → Location → Allow.');
 function locate(then,quiet,fail){
-  if(!navigator.geolocation){if(!quiet)toast('Este navegador no da la ubicación');fail&&fail();return}
-  if(!quiet)toast('Buscando tu ubicación…');
+  if(!navigator.geolocation){if(!quiet)toast(T('Este navegador no da la ubicación','This browser does not share your location'));fail&&fail();return}
+  if(!quiet)toast(T('Buscando tu ubicación…','Finding your location…'));
   navigator.geolocation.getCurrentPosition(pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude};drawMe();then&&then()},
     err=>{
       // A denied permission is always explained (even on launch); other failures only when asked.
-      if(err&&err.code===1)toast(DENIED,9000);else if(!quiet)toast('No he podido obtener tu ubicación. Inténtalo de nuevo.');
+      if(err&&err.code===1)toast(DENIED,9000);else if(!quiet)toast(T('No he podido obtener tu ubicación. Inténtalo de nuevo.','Could not get your location. Please try again.'));
       fail&&fail();
     },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 }
@@ -281,7 +289,7 @@ function endPick(){picking=false;$('#pickBar').hidden=true}
 // One list of categories, shown as a sidebar on wide screens and in a sheet on phones.
 function catListHTML(){
   const n=id=>D.places.filter(p=>id==='all'||p.cat===id).length;
-  return [{id:'all',name:'Todos los tipos',emoji:'✨',color:'#888'},...D.cats].map(c=>{const k=n(c.id);
+  return [{id:'all',name:T('Todos los tipos','All types'),emoji:'✨',color:'#888'},...D.cats].map(c=>{const k=n(c.id);
     return `<li><button data-cat="${esc(c.id)}" class="${catOn(c.id)?'on':''}${k||c.id==='all'?'':' zero'}" aria-pressed="${catOn(c.id)}" style="--c:${esc(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`}).join('');
 }
 // "Todos los tipos" clears the selection; any other type is toggled, so several can be combined.
@@ -293,9 +301,9 @@ function toggleCat(id){
 // Short label of the current selection, for the filter button.
 function catLabel(){
   const a=U.cats.map(cat);
-  return !a.length?'Todos los tipos':a.length===1?emo(a[0])+' '+a[0].name:a.map(emo).join('')+' '+a.length+' tipos';
+  return !a.length?T('Todos los tipos','All types'):a.length===1?emo(a[0])+' '+a[0].name:a.map(emo).join('')+' '+a.length+T(' tipos',' types');
 }
-const addTile='<li><button class="addcat" data-add="1"><span class="e">＋</span>Nuevo tipo</button></li>';
+const addTile=`<li><button class="addcat" data-add="1"><span class="e">＋</span>${T('Nuevo tipo','New type')}</button></li>`;
 // Creates a category (kept before "Otros") or returns the existing one with that name.
 function addCat(name,emoji){
   const ex=D.cats.find(c=>c.name.toLowerCase()===name.toLowerCase());if(ex)return ex;
@@ -308,18 +316,18 @@ function renderCats(){
   const b=$('#catBtn');
   b.innerHTML=`<span>${esc(catLabel())}</span>`;
   b.classList.toggle('on',U.cats.length>0);
-  $('#sideOpen').textContent=(U.cats.length?catLabel():'Tipos')+' »';
+  $('#sideOpen').textContent=(U.cats.length?catLabel():T('Tipos','Types'))+' »';
 }
 function openCats(adding){
-  openSheet(`<h2>Tipos</h2><p class="sub">Elige qué tipos de sitios quieres ver. Puedes marcar varios.</p><ul class="clist">${catListHTML()}${addTile}</ul>
-    <div id="c-box" hidden><p class="hint" style="margin:14px 0 6px">Toca el emoji para cambiarlo.</p>
-    <div class="row erow" style="margin-top:0"><button type="button" class="ebtn" id="c-emo" data-v="📍" aria-label="Elegir emoji">📍</button><input id="c-name" placeholder="Nombre del tipo nuevo" autocomplete="off"><button type="button" class="btn main" id="c-make" style="flex:none">Crear</button><button type="button" class="x" id="c-cancel" aria-label="Cancelar">×</button></div></div>
+  openSheet(`<h2>${T('Tipos','Types')}</h2><p class="sub">${T('Elige qué tipos de sitios quieres ver. Puedes marcar varios.','Choose which types of places to see. You can pick several.')}</p><ul class="clist">${catListHTML()}${addTile}</ul>
+    <div id="c-box" hidden><p class="hint" style="margin:14px 0 6px">${T('Toca el emoji para cambiarlo.','Tap the emoji to change it.')}</p>
+    <div class="row erow" style="margin-top:0"><button type="button" class="ebtn" id="c-emo" data-v="📍" aria-label="${T('Elegir emoji','Choose emoji')}">📍</button><input id="c-name" placeholder="${T('Nombre del tipo nuevo','Name of the new type')}" autocomplete="off"><button type="button" class="btn main" id="c-make" style="flex:none">${T('Crear','Create')}</button><button type="button" class="x" id="c-cancel" aria-label="${T('Cancelar','Cancel')}">×</button></div></div>
     ${emojiGrid()}
     <div class="row" style="margin-top:16px"><button type="button" class="btn main" id="c-done"></button></div>`);
   const s=$('#sheet');wireEmoji(s);
   // The sheet stays open while choosing; the button shows how many places the selection gives.
   const mark=()=>{s.querySelectorAll('.clist [data-cat]').forEach(b=>{const on=catOn(b.dataset.cat);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
-    const n=filtered().length;$('#c-done').textContent='Ver '+n+(n===1?' sitio':' sitios')};
+    const n=filtered().length;$('#c-done').textContent=T('Ver ','Show ')+nPlaces(n)};
   mark();$('#c-done').onclick=closeSheet;
   const tile=s.querySelector('.clist [data-add]').parentElement;
   const open=()=>{tile.hidden=true;$('#c-box').hidden=false;requestAnimationFrame(()=>$('#c-box').scrollIntoView({block:'nearest',behavior:'smooth'}))};
@@ -328,44 +336,44 @@ function openCats(adding){
     if(e.target.closest('[data-add]')){open();return}
     const b=e.target.closest('[data-cat]');if(!b)return;toggleCat(b.dataset.cat);mark()};
   const make=()=>{const v=$('#c-name').value.trim();if(!v){$('#c-name').focus();return}
-    const c=addCat(v,$('#c-emo').dataset.v);toast('Tipo “'+c.name+'” creado');openCats()};
+    const c=addCat(v,$('#c-emo').dataset.v);toast(T('Tipo “'+c.name+'” creado','Type “'+c.name+'” created'));openCats()};
   $('#c-make').onclick=make;$('#c-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();make()}});
   if(adding)open();
 }
 function renderZoneSel(){
   const z={};ZONES.forEach(([k])=>z[k]=new Set(D.places.map(p=>p[k]).filter(Boolean)));
   if(U.zone!=='all'){const i=U.zone.indexOf(':');if(!z[U.zone.slice(0,i)]?.has(U.zone.slice(i+1)))U.zone='all'}
-  $('#zoneSel').innerHTML='<option value="all">Todas las zonas</option>'+ZONES.map(([k,t])=>z[k].size?`<optgroup label="${t}">${[...z[k]].sort((a,b)=>a.localeCompare(b,'es')).map(v=>{const val=k+':'+v;return `<option value="${esc(val)}"${U.zone===val?' selected':''}>${esc(v)}</option>`}).join('')}</optgroup>`:'').join('');
+  $('#zoneSel').innerHTML=`<option value="all">${T('Todas las zonas','All areas')}</option>`+ZONES.map(([k,t])=>z[k].size?`<optgroup label="${t}">${[...z[k]].sort((a,b)=>a.localeCompare(b,'es')).map(v=>{const val=k+':'+v;return `<option value="${esc(val)}"${U.zone===val?' selected':''}>${esc(v)}</option>`}).join('')}</optgroup>`:'').join('');
 }
-const card=p=>{const c=cat(p.cat),d=dd(p),where=p.city||p.region||p.country;return `<li><button class="card" data-id="${esc(p.id)}">${PH.has(p.id)?`<img class="thumb" src="${esc(PH.get(p.id))}" alt="">`:`<span class="emo" style="--c:${esc(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${where?' · '+esc(where):''}${d<Infinity?' · '+fmtD(d):''}${(o=>o?` · <span class="oh ${o.open?'on':''}">${o.open?'Abierto':'Cerrado'}</span>`:'')(openState(p))}</small>${p.notes?`<em>${esc(p.notes)}</em>`:''}</span><span class="rt">${starsHTML(p.rating)}<span class="st ${p.status==='been'?'been':''}">${p.status==='been'?'Ya fui':'Pendiente'}</span></span></button></li>`};
+const card=p=>{const c=cat(p.cat),d=dd(p),where=p.city||p.region||p.country;return `<li><button class="card" data-id="${esc(p.id)}">${PH.has(p.id)?`<img class="thumb" src="${esc(PH.get(p.id))}" alt="">`:`<span class="emo" style="--c:${esc(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${where?' · '+esc(where):''}${d<Infinity?' · '+fmtD(d):''}${(o=>o?` · <span class="oh ${o.open?'on':''}">${o.open?T('Abierto','Open'):T('Cerrado','Closed')}</span>`:'')(openState(p))}</small>${p.notes?`<em>${esc(p.notes)}</em>`:''}</span><span class="rt">${starsHTML(p.rating)}<span class="st ${p.status==='been'?'been':''}">${p.status==='been'?T('Ya fui','Been'):T('Pendiente','To visit')}</span></span></button></li>`};
 function renderList(){
   const a=filtered();
-  $('#count').textContent=a.length+(a.length===1?' sitio':' sitios');
+  $('#count').textContent=nPlaces(a.length);
   // "Por ciudad" / "Por tipo" / "Por persona" group the list under headings.
-  const key=U.sort==='city'?p=>p.city||'Sin ciudad':U.sort==='cat'?p=>cat(p.cat).name:U.sort==='who'?p=>p.who||'Sin recomendación':null;
+  const key=U.sort==='city'?p=>p.city||T('Sin ciudad','No city'):U.sort==='cat'?p=>cat(p.cat).name:U.sort==='who'?p=>p.who||T('Sin recomendación','Not recommended'):null;
   let html='';
   if(key){const g=new Map();a.forEach(p=>{const k=key(p);g.has(k)?g.get(k).push(p):g.set(k,[p])});
     [...g.keys()].sort((x,y)=>x.localeCompare(y,'es')).forEach(k=>{html+=`<li class="grp">${esc(k)} <small>${g.get(k).length}</small></li>`+g.get(k).map(card).join('')})}
   else html=a.map(card).join('');
   $('#cards').innerHTML=a.length?html
-   :D.places.length?'<li class="empty"><h3>Nada por aquí</h3>Prueba a quitar algún filtro.</li>'
-   :'<li class="empty"><h3>Tu primera lista empieza aquí</h3>Toca <b>+</b> y pega el enlace de Google Maps de un sitio que te hayan recomendado.</li>';
+   :D.places.length?T('<li class="empty"><h3>Nada por aquí</h3>Prueba a quitar algún filtro.</li>','<li class="empty"><h3>Nothing here</h3>Try removing a filter.</li>')
+   :T('<li class="empty"><h3>Tu primera lista empieza aquí</h3>Toca <b>+</b> y pega el enlace de Google Maps de un sitio que te hayan recomendado.</li>','<li class="empty"><h3>Your first list starts here</h3>Tap <b>+</b> and paste the Google Maps link of a place someone recommended to you.</li>');
   renderAlbum();
 }
 // Album: the photos of the places that pass the filters, newest visit first, grouped by month.
 const when=p=>(p.visited&&Date.parse(p.visited))||p.created||0;
-const fmtDay=d=>{const [y,m,n]=d.split('-').map(Number);return new Date(y,m-1,n).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})};
+const fmtDay=d=>{const [y,m,n]=d.split('-').map(Number);return new Date(y,m-1,n).toLocaleDateString(LOC,{day:'numeric',month:'long',year:'numeric'})};
 function renderAlbum(){
   const a=filtered().filter(p=>PH.has(p.id)).sort((x,y)=>when(y)-when(x));
-  $('#acount').textContent=a.length+(a.length===1?' foto':' fotos');
+  $('#acount').textContent=a.length+(EN?(a.length===1?' photo':' photos'):(a.length===1?' foto':' fotos'));
   let html='',last='';
   for(const p of a){
-    const t=when(p),m=t?new Date(t).toLocaleDateString('es-ES',{month:'long',year:'numeric'}):'Sin fecha';
+    const t=when(p),m=t?new Date(t).toLocaleDateString(LOC,{month:'long',year:'numeric'}):T('Sin fecha','No date');
     if(m!==last){last=m;html+=`<li class="grp">${esc(m[0].toUpperCase()+m.slice(1))}</li>`}
     html+=`<li><button class="ph" data-id="${esc(p.id)}"><img src="${esc(PH.get(p.id))}" alt=""><span>${esc(p.name)}</span></button></li>`;
   }
-  $('#album').innerHTML=html||(PH.size?'<li class="empty"><h3>Ninguna foto por aquí</h3>Prueba a quitar algún filtro.</li>'
-    :'<li class="empty"><h3>Tu álbum está vacío</h3>Cuando vayas a un sitio, edítalo y añade una foto: aparecerá aquí, ordenada por la fecha de tu visita.</li>');
+  $('#album').innerHTML=html||(PH.size?T('<li class="empty"><h3>Ninguna foto por aquí</h3>Prueba a quitar algún filtro.</li>','<li class="empty"><h3>No photos here</h3>Try removing a filter.</li>')
+    :T('<li class="empty"><h3>Tu álbum está vacío</h3>Cuando vayas a un sitio, edítalo y añade una foto: aparecerá aquí, ordenada por la fecha de tu visita.</li>','<li class="empty"><h3>Your album is empty</h3>When you visit a place, edit it and add a photo: it will show up here, sorted by the date of your visit.</li>'));
 }
 function syncControls(){
   $('#q').value=U.q;$('#statusSel').value=U.status;$('#sortSel').value=U.sort;
@@ -387,7 +395,7 @@ function gmapsUrl(p){
   const q=[p.name,p.address,p.city].filter(Boolean).join(', ');
   return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q||(p.lat+','+p.lng));
 }
-const srcLabel=u=>/tiktok\./i.test(u)?'Ver el TikTok donde lo descubrí':/instagram\./i.test(u)?'Ver el reel donde lo descubrí':/youtu/i.test(u)?'Ver el vídeo donde lo descubrí':'Ver dónde lo descubrí';
+const srcLabel=u=>/tiktok\./i.test(u)?T('Ver el TikTok donde lo descubrí','See the TikTok where I found it'):/instagram\./i.test(u)?T('Ver el reel donde lo descubrí','See the reel where I found it'):/youtu/i.test(u)?T('Ver el vídeo donde lo descubrí','See the video where I found it'):T('Ver dónde lo descubrí','See where I found it');
 function openDetail(id){
   const p=D.places.find(x=>x.id===id);if(!p)return;const c=cat(p.cat),d=dd(p);
   const web=okUrl(p.web),src=okUrl(p.source),dir=p.lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`:'';
@@ -395,21 +403,21 @@ function openDetail(id){
     ${hero(c,PH.get(p.id))}
     <span class="badge" style="--c:${esc(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
     <h2>${esc(p.name)}</h2>
-    <p class="sub">${esc([p.address,p.city,p.country].filter(Boolean).join(' · ')||'Sin dirección')}${d<Infinity?' · a '+fmtD(d):''}</p>
-    ${p.hours?(o=>`<details class="hours"><summary>${o?`<span class="oh ${o.open?'on':''}">${esc(o.text)}</span>`:'🕒 Horario'}</summary><p>${esc(p.hours).replace(/;\s*/g,'<br>')}</p><small>Según OpenStreetMap. Puede no estar al día: si importa, confírmalo en Google Maps.</small></details>`)(openState(p)):''}
-    <div class="rate" data-id="${esc(p.id)}">${[1,2,3,4,5].map(i=>`<button data-r="${i}" class="${i<=(p.rating||0)?'f':''}" aria-label="${i} estrellas">★</button>`).join('')}</div>
-    <div class="tog" id="d-status">${[['want','Pendiente'],['been','Ya he ido']].map(([v,t])=>`<button data-status="${v}" class="${p.status===v?'on':''}">${t}</button>`).join('')}</div>
-    ${p.status==='been'?`<div class="diary"><span>${p.visited?'📅 Fuiste el '+esc(fmtDay(p.visited)):'📅 Sin fecha de visita'}</span>
-      <div class="tog sm" id="d-again"><span>¿Repetirías?</span>${[['yes','👍 Sí'],['no','👎 No']].map(([v,t])=>`<button data-again="${v}" class="${p.again===v?'on':''}">${t}</button>`).join('')}</div></div>`:''}
-    ${p.who?`<button class="who" id="d-who">👤 Te lo recomendó <b>${esc(p.who)}</b><small>Ver sus sitios</small></button>`:''}
+    <p class="sub">${esc([p.address,p.city,p.country].filter(Boolean).join(' · ')||T('Sin dirección','No address'))}${d<Infinity?T(' · a ',' · ')+fmtD(d)+T('',' away'):''}</p>
+    ${p.hours?(o=>`<details class="hours"><summary>${o?`<span class="oh ${o.open?'on':''}">${esc(o.text)}</span>`:T('🕒 Horario','🕒 Opening hours')}</summary><p>${esc(p.hours).replace(/;\s*/g,'<br>')}</p><small>${T('Según OpenStreetMap. Puede no estar al día: si importa, confírmalo en Google Maps.','From OpenStreetMap. It may be out of date: if it matters, check Google Maps.')}</small></details>`)(openState(p)):''}
+    <div class="rate" data-id="${esc(p.id)}">${[1,2,3,4,5].map(i=>`<button data-r="${i}" class="${i<=(p.rating||0)?'f':''}" aria-label="${i} ${T('estrellas','stars')}">★</button>`).join('')}</div>
+    <div class="tog" id="d-status">${[['want',T('Pendiente','To visit')],['been',T('Ya he ido','Been there')]].map(([v,t])=>`<button data-status="${v}" class="${p.status===v?'on':''}">${t}</button>`).join('')}</div>
+    ${p.status==='been'?`<div class="diary"><span>${p.visited?T('📅 Fuiste el ','📅 You went on ')+esc(fmtDay(p.visited)):T('📅 Sin fecha de visita','📅 No visit date')}</span>
+      <div class="tog sm" id="d-again"><span>${T('¿Repetirías?','Would you go back?')}</span>${[['yes',T('👍 Sí','👍 Yes')],['no','👎 No']].map(([v,t])=>`<button data-again="${v}" class="${p.again===v?'on':''}">${t}</button>`).join('')}</div></div>`:''}
+    ${p.who?`<button class="who" id="d-who">${T('👤 Te lo recomendó','👤 Recommended by')} <b>${esc(p.who)}</b><small>${T('Ver sus sitios','See their places')}</small></button>`:''}
     ${p.notes?`<div class="notes">${esc(p.notes)}</div>`:''}
     <div class="acts">
       <a class="${web?'':'off'}" href="${esc(web||'#')}" target="_blank" rel="noopener">Web</a>
       <a href="${esc(gmapsUrl(p))}" target="_blank" rel="noopener">Google Maps</a>
-      <a class="main ${dir?'':'off'}" href="${esc(dir||'#')}" target="_blank" rel="noopener">Cómo llegar</a>
+      <a class="main ${dir?'':'off'}" href="${esc(dir||'#')}" target="_blank" rel="noopener">${T('Cómo llegar','Directions')}</a>
       ${src?`<a class="wide" href="${esc(src)}" target="_blank" rel="noopener">${esc(srcLabel(src))}</a>`:''}
     </div>
-    <div class="row"><button class="btn" data-act="edit">Editar</button><button class="btn danger" data-act="del">Borrar</button></div>`);
+    <div class="row"><button class="btn" data-act="edit">${T('Editar','Edit')}</button><button class="btn danger" data-act="del">${T('Borrar','Delete')}</button></div>`);
   const s=$('#sheet');s.dataset.pid=id;
   // Places saved before hours were stored: look them up once, in the background.
   if(!p.hours&&!p._h&&p.lat!=null&&p.name){p._h=1;nomNear(p.name,p.lat,p.lng).then(r=>{const h=r&&r.extratags&&r.extratags.opening_hours;
@@ -420,7 +428,7 @@ function openDetail(id){
   const w=$('#d-who');if(w)w.onclick=()=>{U.q=p.who;U.sort='who';closeSheet();setView('list');renderAll()};
   s.querySelector('[data-act=edit]').onclick=()=>{draft=JSON.parse(JSON.stringify(p));draft._catAuto=false;openForm()};
   const del=s.querySelector('[data-act=del]');
-  del.onclick=()=>{if(armed!=='del'){armed='del';del.textContent='Toca otra vez para borrar';return}D.places=D.places.filter(x=>x.id!==id);save();setPhoto(id,null);closeSheet();renderAll();toast('Sitio borrado')};
+  del.onclick=()=>{if(armed!=='del'){armed='del';del.textContent=T('Toca otra vez para borrar','Tap again to delete');return}D.places=D.places.filter(x=>x.id!==id);save();setPhoto(id,null);closeSheet();renderAll();toast(T('Sitio borrado','Place deleted'))};
 }
 
 /* ---------- Geodata: OpenStreetMap lookups ---------- */
@@ -461,10 +469,10 @@ async function photon(q,b){
 // Nominatim: the named place within ~400 m of a point, with extra tags (website).
 async function nomNear(name,lat,lng){
   const d=.004,vb=[lng-d,lat+d,lng+d,lat-d].join(',');
-  const j=await nomGet(`${NOM}/search?format=jsonv2&limit=1&addressdetails=1&extratags=1&accept-language=es&bounded=1&viewbox=${vb}&q=${encodeURIComponent(name)}`);
+  const j=await nomGet(`${NOM}/search?format=jsonv2&limit=1&addressdetails=1&extratags=1&accept-language=${LANG}&bounded=1&viewbox=${vb}&q=${encodeURIComponent(name)}`);
   return j[0]||null;
 }
-const nomReverse=(lat,lng)=>nomGet(`${NOM}/reverse?format=jsonv2&addressdetails=1&extratags=1&accept-language=es&zoom=18&lat=${lat}&lon=${lng}`);
+const nomReverse=(lat,lng)=>nomGet(`${NOM}/reverse?format=jsonv2&addressdetails=1&extratags=1&accept-language=${LANG}&zoom=18&lat=${lat}&lon=${lng}`);
 
 /* ---------- Add / edit form ---------- */
 function parseGmaps(url){
@@ -511,9 +519,9 @@ async function enrich(){
 }
 async function autoFill(){
   const p=draft;if(!p||p.lat==null)return;
-  setAuto('Buscando los datos del sitio…',true);
+  setAuto(T('Buscando los datos del sitio…','Looking up the place…'),true);
   const got=await enrich();if(draft!==p)return;
-  draft._auto=got.length||p.address?'Datos completados desde OpenStreetMap. Revisa que esté todo bien.':'Ubicación puesta. El resto de datos no aparece en OpenStreetMap: complétalos a mano.';
+  draft._auto=got.length||p.address?T('Datos completados desde OpenStreetMap. Revisa que esté todo bien.','Details filled in from OpenStreetMap. Check that everything is right.'):T('Ubicación puesta. El resto de datos no aparece en OpenStreetMap: complétalos a mano.','Location set. The other details are not in OpenStreetMap: fill them in yourself.');
   draft._busy=false;openForm(true);
 }
 let lastPaste='';
@@ -526,12 +534,12 @@ async function fromGoogle(text){
   openForm(true);
   if(p.lat==null){
     // Short link: no coordinates, so find the place by its name near you.
-    if(!p.name){setAuto('Este enlace corto no trae el nombre del sitio. Escríbelo y pulsa Buscar.');return}
-    setAuto('Buscando “'+p.name+'”…',true);
+    if(!p.name){setAuto(T('Este enlace corto no trae el nombre del sitio. Escríbelo y pulsa Buscar.','This short link does not include the place name. Type it and tap Search.'));return}
+    setAuto(T('Buscando “','Searching for “')+p.name+'”…',true);
     let items=[];
     try{items=await photon(s.hint?p.name+' '+s.hint:p.name,bias());if(!items.length&&s.hint)items=await photon(p.name,bias())}catch(e){}
     if(draft!==p)return;
-    if(!items.length){setAuto('No lo encuentro en OpenStreetMap. Busca la dirección o usa “Elegir en el mapa”.');return}
+    if(!items.length){setAuto(T('No lo encuentro en OpenStreetMap. Busca la dirección o usa “Elegir en el mapa”.','I cannot find it in OpenStreetMap. Search for the address or use “Pick on the map”.'));return}
     applyItem(items[0]);p._alts=items.slice(1);
   }
   await autoFill();
@@ -545,7 +553,8 @@ function takeText(t){
   if(soc){p.source=soc;$('#f-gmaps').value=''}
   if(/https?:\/\//.test(rest)){openForm(true);fromGoogle(rest);return}
   if(soc){
-    p._auto=p.lat!=null?'Enlace del vídeo guardado en «Dónde lo descubriste».':'Enlace del vídeo guardado en «Dónde lo descubriste». Ahora dime qué sitio es: pega su enlace de Google Maps o búscalo por el nombre en Ubicación.';
+    const saved=T('Enlace del vídeo guardado en «Dónde lo descubriste».','Video link saved in “Where you found it”.');
+    p._auto=p.lat!=null?saved:saved+T(' Ahora dime qué sitio es: pega su enlace de Google Maps o búscalo por el nombre en Ubicación.',' Now tell me which place it is: paste its Google Maps link or search for it by name under Location.');
     p._busy=false;openForm(true);return;
   }
   // Plain text (e.g. a name shared from a note): use it as the name and search for it.
@@ -561,66 +570,66 @@ function applyItem(it){
 function openForm(keep){
   const p=draft,has=p.lat!=null,alts=p._alts||[];
   openSheet(`
-    <h2>${p.id?'Editar sitio':'Nuevo sitio'}</h2>
+    <h2>${p.id?T('Editar sitio','Edit place'):T('Nuevo sitio','New place')}</h2>
     <form id="f" novalidate>
-      <div class="lrow"><label for="f-gmaps">Enlace de Google Maps, Instagram o TikTok</label>${navigator.clipboard&&navigator.clipboard.readText?'<button type="button" class="btn" id="f-paste">📋 Pegar</button>':''}</div>
-      <textarea id="f-gmaps" rows="2" placeholder="Pega aquí lo que copias con Compartir y relleno el resto">${esc(p.gmaps)}</textarea>
+      <div class="lrow"><label for="f-gmaps">${T('Enlace de Google Maps, Instagram o TikTok','Google Maps, Instagram or TikTok link')}</label>${navigator.clipboard&&navigator.clipboard.readText?`<button type="button" class="btn" id="f-paste">${T('📋 Pegar','📋 Paste')}</button>`:''}</div>
+      <textarea id="f-gmaps" rows="2" placeholder="${T('Pega aquí lo que copias con Compartir y relleno el resto','Paste what you copy with Share and I will fill in the rest')}">${esc(p.gmaps)}</textarea>
       <p class="auto ${p._busy?'busy':''}" id="f-auto" role="status"${p._auto?'':' hidden'}>${esc(p._auto)}</p>
-      ${alts.length?`<p class="hint">¿No es este? Otros resultados:</p><ul id="altRes">${alts.map((it,i)=>`<li><button type="button" data-a="${i}"><b>${esc(it.name)}</b>${esc([it.address,it.city].filter(Boolean).join(', '))}</button></li>`).join('')}</ul>`:''}
+      ${alts.length?`<p class="hint">${T('¿No es este? Otros resultados:','Not this one? Other results:')}</p><ul id="altRes">${alts.map((it,i)=>`<li><button type="button" data-a="${i}"><b>${esc(it.name)}</b>${esc([it.address,it.city].filter(Boolean).join(', '))}</button></li>`).join('')}</ul>`:''}
 
-      <label>Foto</label>
+      <label>${T('Foto','Photo')}</label>
       ${hero(cat(p.cat),p._photo!==undefined?p._photo:PH.get(p.id),'small')}
-      <div class="row" style="margin-top:8px"><label class="btn" for="f-photo" style="margin:0">${(p._photo!==undefined?p._photo:PH.get(p.id))?'Cambiar foto':'Añadir foto'}</label>${(p._photo!==undefined?p._photo:PH.get(p.id))?'<button type="button" class="btn danger" id="f-nophoto">Quitar foto</button>':''}</div>
+      <div class="row" style="margin-top:8px"><label class="btn" for="f-photo" style="margin:0">${(p._photo!==undefined?p._photo:PH.get(p.id))?T('Cambiar foto','Change photo'):T('Añadir foto','Add photo')}</label>${(p._photo!==undefined?p._photo:PH.get(p.id))?`<button type="button" class="btn danger" id="f-nophoto">${T('Quitar foto','Remove photo')}</button>`:''}</div>
       <input type="file" id="f-photo" accept="image/*" hidden>
-      <p class="hint">Si no pones foto, se muestra el dibujo de su tipo.</p>
+      <p class="hint">${T('Si no pones foto, se muestra el dibujo de su tipo.','Without a photo, its type\'s illustration is shown.')}</p>
 
-      <label for="f-name">Nombre</label>
-      <input id="f-name" data-f="name" value="${esc(p.name)}" placeholder="Ej. La Trastienda Vintage" autocomplete="off">
+      <label for="f-name">${T('Nombre','Name')}</label>
+      <input id="f-name" data-f="name" value="${esc(p.name)}" placeholder="${T('Ej. La Trastienda Vintage','E.g. The Corner Café')}" autocomplete="off">
 
-      <label for="f-cat">Tipo</label>
-      <div class="row" style="margin-top:0"><select id="f-cat">${D.cats.map(c=>`<option value="${esc(c.id)}"${p.cat===c.id?' selected':''}>${esc(emo(c)+' '+c.name)}</option>`).join('')}</select><button type="button" class="btn" id="f-newcat" style="flex:none">+ Nuevo</button></div>
-      <div class="row erow" id="f-catbox" hidden><button type="button" class="ebtn" id="f-cate" data-v="📍" aria-label="Elegir emoji">📍</button><input id="f-catname" placeholder="Nombre del tipo nuevo" autocomplete="off"><button type="button" class="btn main" id="f-catadd" style="flex:none">Crear</button></div>
+      <label for="f-cat">${T('Tipo','Type')}</label>
+      <div class="row" style="margin-top:0"><select id="f-cat">${D.cats.map(c=>`<option value="${esc(c.id)}"${p.cat===c.id?' selected':''}>${esc(emo(c)+' '+c.name)}</option>`).join('')}</select><button type="button" class="btn" id="f-newcat" style="flex:none">${T('+ Nuevo','+ New')}</button></div>
+      <div class="row erow" id="f-catbox" hidden><button type="button" class="ebtn" id="f-cate" data-v="📍" aria-label="${T('Elegir emoji','Choose emoji')}">📍</button><input id="f-catname" placeholder="${T('Nombre del tipo nuevo','Name of the new type')}" autocomplete="off"><button type="button" class="btn main" id="f-catadd" style="flex:none">${T('Crear','Create')}</button></div>
       ${emojiGrid()}
 
-      <label>Ubicación</label>
-      <div class="loc ${has?'ok':''}">${has?esc(p.address||'Ubicación guardada'):'Todavía sin ubicación'}</div>
-      <div class="row"><input id="geoQ" type="search" placeholder="Busca el nombre o la dirección" value="${esc(p.name)}"><button type="button" class="btn main" id="geoGo" style="flex:none">Buscar</button></div>
+      <label>${T('Ubicación','Location')}</label>
+      <div class="loc ${has?'ok':''}">${has?esc(p.address||T('Ubicación guardada','Location saved')):T('Todavía sin ubicación','No location yet')}</div>
+      <div class="row"><input id="geoQ" type="search" placeholder="${T('Busca el nombre o la dirección','Search by name or address')}" value="${esc(p.name)}"><button type="button" class="btn main" id="geoGo" style="flex:none">${T('Buscar','Search')}</button></div>
       <ul id="geoRes"></ul>
-      <div class="row"><button type="button" class="btn" id="pickMap">Elegir en el mapa</button><button type="button" class="btn" id="useMe">Estoy aquí</button></div>
+      <div class="row"><button type="button" class="btn" id="pickMap">${T('Elegir en el mapa','Pick on the map')}</button><button type="button" class="btn" id="useMe">${T('Estoy aquí','I am here')}</button></div>
       <div class="trio">
-        <div><label for="f-city">Ciudad</label><input id="f-city" data-f="city" value="${esc(p.city)}"></div>
-        <div><label for="f-region">Región</label><input id="f-region" data-f="region" value="${esc(p.region)}"></div>
-        <div><label for="f-country">País</label><input id="f-country" data-f="country" value="${esc(p.country)}"></div>
+        <div><label for="f-city">${T('Ciudad','City')}</label><input id="f-city" data-f="city" value="${esc(p.city)}"></div>
+        <div><label for="f-region">${T('Región','Region')}</label><input id="f-region" data-f="region" value="${esc(p.region)}"></div>
+        <div><label for="f-country">${T('País','Country')}</label><input id="f-country" data-f="country" value="${esc(p.country)}"></div>
       </div>
 
-      <label for="f-web">Página web o Instagram</label>
+      <label for="f-web">${T('Página web o Instagram','Website or Instagram')}</label>
       <input id="f-web" data-f="web" type="url" value="${esc(p.web)}" placeholder="https://…" inputmode="url">
 
-      <label for="f-hours">Horario</label>
+      <label for="f-hours">${T('Horario','Opening hours')}</label>
       <input id="f-hours" data-f="hours" value="${esc(p.hours)}" placeholder="Mo-Fr 09:00-14:00,17:00-20:00; Sa 10:00-14:00; Su off" autocomplete="off">
-      <p class="hint">Se rellena solo desde OpenStreetMap cuando lo tiene. Días: Mo Tu We Th Fr Sa Su.</p>
+      <p class="hint">${T('Se rellena solo desde OpenStreetMap cuando lo tiene. Días: Mo Tu We Th Fr Sa Su.','Filled in from OpenStreetMap when it has them. Days: Mo Tu We Th Fr Sa Su.')}</p>
 
-      <label for="f-source">Dónde lo descubriste</label>
-      <input id="f-source" data-f="source" type="url" value="${esc(p.source)}" placeholder="Enlace al reel, TikTok o post" inputmode="url">
+      <label for="f-source">${T('Dónde lo descubriste','Where you found it')}</label>
+      <input id="f-source" data-f="source" type="url" value="${esc(p.source)}" placeholder="${T('Enlace al reel, TikTok o post','Link to the reel, TikTok or post')}" inputmode="url">
 
-      <label for="f-who">Quién te lo recomendó</label>
-      <input id="f-who" data-f="who" list="f-people" value="${esc(p.who)}" placeholder="Ej. Laura, mi hermana, @cuenta" autocomplete="off">
+      <label for="f-who">${T('Quién te lo recomendó','Who recommended it')}</label>
+      <input id="f-who" data-f="who" list="f-people" value="${esc(p.who)}" placeholder="${T('Ej. Laura, mi hermana, @cuenta','E.g. Laura, my sister, @account')}" autocomplete="off">
       <datalist id="f-people">${people().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
 
-      <label>Valoración</label>
-      <div class="rate" id="f-rate">${[1,2,3,4,5].map(i=>`<button type="button" data-r="${i}" class="${i<=(p.rating||0)?'f':''}" aria-label="${i} estrellas">★</button>`).join('')}</div>
-      <div class="tog" id="f-status">${[['want','Pendiente'],['been','Ya he ido']].map(([v,t])=>`<button type="button" data-status="${v}" class="${p.status===v?'on':''}">${t}</button>`).join('')}</div>
+      <label>${T('Valoración','Rating')}</label>
+      <div class="rate" id="f-rate">${[1,2,3,4,5].map(i=>`<button type="button" data-r="${i}" class="${i<=(p.rating||0)?'f':''}" aria-label="${i} ${T('estrellas','stars')}">★</button>`).join('')}</div>
+      <div class="tog" id="f-status">${[['want',T('Pendiente','To visit')],['been',T('Ya he ido','Been there')]].map(([v,t])=>`<button type="button" data-status="${v}" class="${p.status===v?'on':''}">${t}</button>`).join('')}</div>
       <div id="f-diary"${p.status==='been'?'':' hidden'}>
-        <label for="f-visited">Fecha de la visita</label>
+        <label for="f-visited">${T('Fecha de la visita','Date of the visit')}</label>
         <input id="f-visited" data-f="visited" type="date" value="${esc(p.visited)}" max="${today()}">
-        <label>¿Repetirías?</label>
-        <div class="tog" id="f-again">${[['yes','👍 Sí'],['no','👎 No']].map(([v,t])=>`<button type="button" data-again="${v}" class="${p.again===v?'on':''}">${t}</button>`).join('')}</div>
+        <label>${T('¿Repetirías?','Would you go back?')}</label>
+        <div class="tog" id="f-again">${[['yes',T('👍 Sí','👍 Yes')],['no','👎 No']].map(([v,t])=>`<button type="button" data-again="${v}" class="${p.again===v?'on':''}">${t}</button>`).join('')}</div>
       </div>
 
-      <label for="f-notes">Notas</label>
-      <textarea id="f-notes" data-f="notes" rows="3" placeholder="Qué pedir, horarios, con quién ir…">${esc(p.notes)}</textarea>
+      <label for="f-notes">${T('Notas','Notes')}</label>
+      <textarea id="f-notes" data-f="notes" rows="3" placeholder="${T('Qué pedir, horarios, con quién ir…','What to order, when to go, who to go with…')}">${esc(p.notes)}</textarea>
 
-      <div class="row" style="margin-top:20px"><button type="button" class="btn" id="f-cancel">Cancelar</button><button type="submit" class="btn main">Guardar</button></div>
+      <div class="row" style="margin-top:20px"><button type="button" class="btn" id="f-cancel">${T('Cancelar','Cancel')}</button><button type="submit" class="btn main">${T('Guardar','Save')}</button></div>
     </form>`,keep);
   const s=$('#sheet');
   s.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{draft[el.dataset.f]=el.value}));
@@ -635,26 +644,26 @@ function openForm(keep){
   $('#f-newcat').onclick=()=>{$('#f-catbox').hidden=false;$('#f-catname').focus()};
   $('#f-catadd').onclick=()=>{const v=$('#f-catname').value.trim();if(!v)return;
     const c=addCat(v,$('#f-cate').dataset.v);
-    draft.cat=c.id;draft._catAuto=false;openForm(true);toast('Tipo “'+v+'” creado')};
+    draft.cat=c.id;draft._catAuto=false;openForm(true);toast(T('Tipo “'+v+'” creado','Type “'+v+'” created'))};
   s.querySelectorAll('#f-rate button').forEach(b=>b.onclick=()=>{const r=+b.dataset.r;draft.rating=draft.rating===r?0:r;s.querySelectorAll('#f-rate button').forEach(x=>x.classList.toggle('f',+x.dataset.r<=draft.rating))});
   s.querySelectorAll('#f-status button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.status;s.querySelectorAll('#f-status button').forEach(x=>x.classList.toggle('on',x===b));
     const been=draft.status==='been';$('#f-diary').hidden=!been;if(been&&!draft.visited){draft.visited=today();$('#f-visited').value=draft.visited}});
   s.querySelectorAll('#f-again button').forEach(b=>b.onclick=()=>{draft.again=draft.again===b.dataset.again?'':b.dataset.again;s.querySelectorAll('#f-again button').forEach(x=>x.classList.toggle('on',x.dataset.again===draft.again))});
   const pa=$('#f-paste');if(pa)pa.onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}
-    if(t.trim())takeText(t);else toast('No hay nada copiado. Copia el enlace con Compartir → Copiar enlace')};
+    if(t.trim())takeText(t);else toast(T('No hay nada copiado. Copia el enlace con Compartir → Copiar enlace','Nothing copied. Copy the link with Share → Copy link'))};
   $('#geoGo').onclick=geoSearch;
   $('#geoQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();geoSearch()}});
   $('#pickMap').onclick=startPick;
   $('#useMe').onclick=()=>locate(()=>{draft.lat=+me.lat.toFixed(6);draft.lng=+me.lng.toFixed(6);openForm(true);autoFill()});
   $('#f-photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-    try{draft._photo=await shrink(f);openForm(true)}catch(err){toast('No he podido leer esa imagen')}};
+    try{draft._photo=await shrink(f);openForm(true)}catch(err){toast(T('No he podido leer esa imagen','Could not read that image'))}};
   const np=$('#f-nophoto');if(np)np.onclick=()=>{draft._photo=null;openForm(true)};
   $('#f-cancel').onclick=()=>{closeSheet();draft=null};
   $('#f').onsubmit=e=>{e.preventDefault();saveDraft()};
 }
 function saveDraft(){
   const p=draft;p.name=(p.name||'').trim();
-  if(!p.name){toast('Ponle un nombre');$('#f-name').focus();return}
+  if(!p.name){toast(T('Ponle un nombre','Give it a name'));$('#f-name').focus();return}
   const photo=p._photo;
   ['_catAuto','_auto','_busy','_alts','_c','_photo'].forEach(k=>delete p[k]);
   ['city','region','country'].forEach(k=>p[k]=(p[k]||'').trim());
@@ -663,21 +672,21 @@ function saveDraft(){
   if(photo!==undefined){setPhoto(p.id,photo);p.photoV=photo?Date.now():0;D.sync.have[p.id]=p.photoV}
   save();closeSheet();renderAll();
   if(p.lat!=null&&U.view==='map')map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));
-  toast(p.lat!=null?'Guardado':'Guardado sin ubicación: solo saldrá en la lista');
+  toast(p.lat!=null?T('Guardado','Saved'):T('Guardado sin ubicación: solo saldrá en la lista','Saved without a location: it will only show in the list'));
   draft=null;lastPaste='';
 }
 
 /* Manual place search: Photon biased to your position or the visible map, with Nominatim as fallback */
 async function geoSearch(){
   const q=$('#geoQ').value.trim(),res=$('#geoRes');if(!q)return;
-  res.innerHTML='<li class="hint">Buscando…</li>';
+  res.innerHTML=`<li class="hint">${T('Buscando…','Searching…')}</li>`;
   let items=[];
   try{items=await photon(q,bias())}catch(e){}
   if(!items.length){try{
-    const j=await getJSON(`${NOM}/search?format=jsonv2&limit=6&addressdetails=1&accept-language=es&q=${encodeURIComponent(q)}`);
+    const j=await getJSON(`${NOM}/search?format=jsonv2&limit=6&addressdetails=1&accept-language=${LANG}&q=${encodeURIComponent(q)}`);
     items=j.map(x=>{const a=adminFrom(x.address||{});return{name:x.name||q,lat:+x.lat,lng:+x.lon,address:a.address,city:a.city,cat:catFromOsm(x.category,x.type)}});
   }catch(e){}}
-  if(!items.length){res.innerHTML='<li class="hint">Sin resultados. Prueba con la dirección o usa “Elegir en el mapa”.</li>';return}
+  if(!items.length){res.innerHTML=`<li class="hint">${T('Sin resultados. Prueba con la dirección o usa “Elegir en el mapa”.','No results. Try the address or use “Pick on the map”.')}</li>`;return}
   res.innerHTML=items.map((it,i)=>`<li><button type="button" data-i="${i}"><b>${esc(it.name)}</b>${esc([it.address,it.city].filter(Boolean).join(', '))}</button></li>`).join('');
   res.querySelectorAll('button').forEach(b=>b.onclick=()=>{
     Object.assign(draft,{address:'',city:'',region:'',country:''});applyItem(items[+b.dataset.i]);openForm(true);autoFill()});
@@ -764,7 +773,7 @@ async function sync(){
     await pull();await push();
     D.sync.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
     syncErr=false;renderAll();
-  }catch(e){if(!syncErr)toast('No se ha podido sincronizar. Lo reintentaré.');syncErr=true}
+  }catch(e){if(!syncErr)toast(T('No se ha podido sincronizar. Lo reintentaré.','Could not sync. I will try again.'));syncErr=true}
   finally{syncing=false;if(again){again=false;scheduleSync()}}
 }
 function scheduleSync(){if(!sb||!session)return;clearTimeout(syncT);syncT=setTimeout(sync,1200)}
@@ -779,27 +788,27 @@ async function onSession(s){
 }
 async function signIn(){
   const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
-  if(error)toast('No se ha podido iniciar sesión');
+  if(error)toast(T('No se ha podido iniciar sesión','Could not sign in'));
 }
 async function signOut(){
   try{await sb.auth.signOut()}catch(e){}
   session=null;D=fresh();D.sync=SYNC0();PH.clear();await photoDB.clear().catch(()=>{});
   try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
-  U.cats=[];U.zone='all';renderAll();closeSheet();toast('Sesión cerrada');
+  U.cats=[];U.zone='all';renderAll();closeSheet();toast(T('Sesión cerrada','Signed out'));
 }
-const ago=t=>{if(!t)return 'todavía no';const m=Math.round((Date.now()-t)/60000);return m<1?'ahora mismo':m<60?`hace ${m} min`:`hace ${Math.round(m/60)} h`};
+const ago=t=>{if(!t)return T('todavía no','not yet');const m=Math.round((Date.now()-t)/60000);return m<1?T('ahora mismo','just now'):m<60?T(`hace ${m} min`,`${m} min ago`):T(`hace ${Math.round(m/60)} h`,`${Math.round(m/60)} h ago`)};
 function accountHTML(){
-  if(!sb)return '<p class="hint" style="margin:0">La sincronización en la nube no está configurada en esta copia de la app.</p>';
-  if(!session)return `<p class="hint" style="margin:0 0 8px">Inicia sesión para guardar tus sitios en la nube: no se pierden si borras el navegador y los tienes en todos tus dispositivos.</p>
-    <button class="btn main" id="s-login" style="width:100%">Continuar con Google</button>`;
+  if(!sb)return `<p class="hint" style="margin:0">${T('La sincronización en la nube no está configurada en esta copia de la app.','Cloud sync is not set up in this copy of the app.')}</p>`;
+  if(!session)return `<p class="hint" style="margin:0 0 8px">${T('Inicia sesión para guardar tus sitios en la nube: no se pierden si borras el navegador y los tienes en todos tus dispositivos.','Sign in to keep your places in the cloud: they are not lost if you clear the browser, and you have them on all your devices.')}</p>
+    <button class="btn main" id="s-login" style="width:100%">${T('Continuar con Google','Continue with Google')}</button>`;
   const u=session.user,name=u.user_metadata?.full_name||u.email;
-  return `<div class="acct"><b>${esc(name)}</b><small>${esc(u.email||'')}</small><small>Sincronizado ${esc(ago(D.sync.last))}</small></div>
-    <div class="row"><button class="btn" id="s-sync">Sincronizar ahora</button><button class="btn danger" id="s-logout">Cerrar sesión</button></div>`;
+  return `<div class="acct"><b>${esc(name)}</b><small>${esc(u.email||'')}</small><small>${T('Sincronizado','Synced')} ${esc(ago(D.sync.last))}</small></div>
+    <div class="row"><button class="btn" id="s-sync">${T('Sincronizar ahora','Sync now')}</button><button class="btn danger" id="s-logout">${T('Cerrar sesión','Sign out')}</button></div>`;
 }
 function wireAccount(s){
   const li=s.querySelector('#s-login');if(li)li.onclick=signIn;
-  const sy=s.querySelector('#s-sync');if(sy)sy.onclick=async()=>{sy.textContent='Sincronizando…';await sync();openSettings()};
-  const lo=s.querySelector('#s-logout');if(lo)lo.onclick=()=>{if(armed!=='out'){armed='out';lo.textContent='¿Seguro? Toca otra vez';toast('Se borrarán los datos de este dispositivo; siguen en tu cuenta',4000);return}signOut()};
+  const sy=s.querySelector('#s-sync');if(sy)sy.onclick=async()=>{sy.textContent=T('Sincronizando…','Syncing…');await sync();openSettings()};
+  const lo=s.querySelector('#s-logout');if(lo)lo.onclick=()=>{if(armed!=='out'){armed='out';lo.textContent=T('¿Seguro? Toca otra vez','Sure? Tap again');toast(T('Se borrarán los datos de este dispositivo; siguen en tu cuenta','The data on this device will be removed; it stays in your account'),4000);return}signOut()};
 }
 if(sb){
   sb.auth.onAuthStateChange((ev,s)=>{onSession(s);if(s&&/[?&]code=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash)});
@@ -811,39 +820,42 @@ if(sb){
 /* ---------- Settings: categories, backup ---------- */
 function openSettings(){
   openSheet(`
-    <h2>Ajustes</h2>
-    <p class="sub">${D.places.length} ${D.places.length===1?'sitio guardado':'sitios guardados'}.</p>
-    <h3>Cuenta</h3>
+    <h2>${T('Ajustes','Settings')}</h2>
+    <p class="sub">${nPlaces(D.places.length)} ${T(D.places.length===1?'guardado':'guardados','saved')}.</p>
+    <h3>${T('Cuenta','Account')}</h3>
     ${accountHTML()}
-    <h3>Tipos de sitio (tus listas)</h3>
-    <div>${D.cats.map((c,i)=>`<div class="mng erow"><button class="ebtn" data-ci="${i}" data-v="${esc(emo(c))}" aria-label="Cambiar emoji">${esc(emo(c))}</button><input type="color" data-cc="${i}" value="${esc(c.color)}" aria-label="Color"><input data-cn="${i}" value="${esc(c.name)}" aria-label="Nombre del tipo"><button class="x" data-dc="${i}" aria-label="Borrar tipo">×</button></div>`).join('')}</div>
-    <div class="row erow"><button class="ebtn" id="s-newe" data-v="📍" aria-label="Elegir emoji">📍</button><input id="s-newc" placeholder="Nuevo tipo (ej. Floristerías)"><button class="btn" id="s-addc" style="flex:none">Añadir</button></div>
+    <h3>${T('Tipos de sitio (tus listas)','Place types (your lists)')}</h3>
+    <div>${D.cats.map((c,i)=>`<div class="mng erow"><button class="ebtn" data-ci="${i}" data-v="${esc(emo(c))}" aria-label="${T('Cambiar emoji','Change emoji')}">${esc(emo(c))}</button><input type="color" data-cc="${i}" value="${esc(c.color)}" aria-label="Color"><input data-cn="${i}" value="${esc(c.name)}" aria-label="${T('Nombre del tipo','Type name')}"><button class="x" data-dc="${i}" aria-label="${T('Borrar tipo','Delete type')}">×</button></div>`).join('')}</div>
+    <div class="row erow"><button class="ebtn" id="s-newe" data-v="📍" aria-label="${T('Elegir emoji','Choose emoji')}">📍</button><input id="s-newc" placeholder="${T('Nuevo tipo (ej. Floristerías)','New type (e.g. Florists)')}"><button class="btn" id="s-addc" style="flex:none">${T('Añadir','Add')}</button></div>
     ${emojiGrid()}
-    <h3>Guardar desde Instagram, TikTok o Google Maps</h3>
-    <p class="hint" style="margin:0">En Android, con la app instalada en la pantalla de inicio, toca <b>Compartir</b> en el reel o en el sitio y elige <b>Mis sitios</b>.<br>En iPhone: toca <b>Compartir → Copiar enlace</b>, abre la app, toca <b>+</b> y luego <b>📋 Pegar</b>.</p>
-    <h3>Apariencia</h3>
-    <div class="tog" id="s-theme">${[['auto','Automático'],['light','Claro'],['dark','Oscuro']].map(([k,t])=>`<button data-th="${k}" class="${U.theme===k?'on':''}">${t}</button>`).join('')}</div>
-    <h3>Estilo del mapa</h3>
+    <h3>${T('Guardar desde Instagram, TikTok o Google Maps','Save from Instagram, TikTok or Google Maps')}</h3>
+    <p class="hint" style="margin:0">${T('En Android, con la app instalada en la pantalla de inicio, toca <b>Compartir</b> en el reel o en el sitio y elige <b>Mis sitios</b>.<br>En iPhone: toca <b>Compartir → Copiar enlace</b>, abre la app, toca <b>+</b> y luego <b>📋 Pegar</b>.','On Android, with the app installed on your home screen, tap <b>Share</b> on the reel or the place and choose <b>Mis sitios</b>.<br>On iPhone: tap <b>Share → Copy link</b>, open the app, tap <b>+</b> and then <b>📋 Paste</b>.')}</p>
+    <h3>${T('Idioma','Language')}</h3>
+    <div class="tog" id="s-lang">${[['auto',T('Automático','Automatic')],['es','Español'],['en','English']].map(([k,t])=>`<button data-lang="${k}" class="${(U.lang||'auto')===k?'on':''}">${t}</button>`).join('')}</div>
+    <h3>${T('Apariencia','Appearance')}</h3>
+    <div class="tog" id="s-theme">${[['auto',T('Automático','Automatic')],['light',T('Claro','Light')],['dark',T('Oscuro','Dark')]].map(([k,t])=>`<button data-th="${k}" class="${U.theme===k?'on':''}">${t}</button>`).join('')}</div>
+    <h3>${T('Estilo del mapa','Map style')}</h3>
     <div class="tog" id="s-style">${Object.entries(MAP_STYLES).map(([k,[t]])=>`<button data-st="${k}" class="${U.mapStyle===k?'on':''}">${t}</button>`).join('')}</div>
-    <h3>Copia de seguridad</h3>
-    <p class="hint" style="margin:0 0 8px">${session?'Tus sitios ya se guardan en la nube. Esta copia es un extra.':'Sin cuenta, tus sitios solo viven en este navegador. Descarga una copia de vez en cuando.'}</p>
-    <div class="row"><button class="btn main" id="s-exp">Descargar copia</button><button class="btn" id="s-imp">Importar copia</button></div>
-    <div class="row"><button class="btn" id="s-copy">Copiar como texto</button><button class="btn danger" id="s-wipe">Borrar todos los sitios</button></div>`);
+    <h3>${T('Copia de seguridad','Backup')}</h3>
+    <p class="hint" style="margin:0 0 8px">${session?T('Tus sitios ya se guardan en la nube. Esta copia es un extra.','Your places are already saved in the cloud. This copy is an extra.'):T('Sin cuenta, tus sitios solo viven en este navegador. Descarga una copia de vez en cuando.','Without an account, your places only live in this browser. Download a copy now and then.')}</p>
+    <div class="row"><button class="btn main" id="s-exp">${T('Descargar copia','Download copy')}</button><button class="btn" id="s-imp">${T('Importar copia','Import copy')}</button></div>
+    <div class="row"><button class="btn" id="s-copy">${T('Copiar como texto','Copy as text')}</button><button class="btn danger" id="s-wipe">${T('Borrar todos los sitios','Delete all places')}</button></div>`);
   const s=$('#sheet');
   wireAccount(s);
+  s.querySelectorAll('#s-lang button').forEach(b=>b.onclick=()=>{const v=b.dataset.lang;if(v==='auto')delete U.lang;else U.lang=v;saveUI();location.reload()});
   s.querySelectorAll('#s-theme button').forEach(b=>b.onclick=()=>{U.theme=b.dataset.th;saveUI();applyTheme();s.querySelectorAll('#s-theme button').forEach(x=>x.classList.toggle('on',x===b))});
   s.querySelectorAll('#s-style button').forEach(b=>b.onclick=()=>{setMapStyle(b.dataset.st);s.querySelectorAll('#s-style button').forEach(x=>x.classList.toggle('on',x===b))});
   s.querySelectorAll('[data-cn]').forEach(el=>el.onchange=()=>{const v=el.value.trim();if(v){const c=D.cats[+el.dataset.cn];c.name=v;save();renderAll()}});
   wireEmoji(s,(b,v)=>{if(b.dataset.ci!=null){D.cats[+b.dataset.ci].emoji=v;save();renderAll()}});
   s.querySelectorAll('[data-cc]').forEach(el=>el.oninput=()=>{D.cats[+el.dataset.cc].color=el.value;save();renderAll()});
-  s.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{if(D.cats.length<2){toast('Necesitas al menos un tipo');return}
-    const c=D.cats[+b.dataset.dc];if(armed!=='c'+c.id){armed='c'+c.id;b.textContent='?';toast('Toca otra vez: sus sitios pasarán a otro tipo');return}
+  s.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{if(D.cats.length<2){toast(T('Necesitas al menos un tipo','You need at least one type'));return}
+    const c=D.cats[+b.dataset.dc];if(armed!=='c'+c.id){armed='c'+c.id;b.textContent='?';toast(T('Toca otra vez: sus sitios pasarán a otro tipo','Tap again: its places will move to another type'));return}
     D.cats=D.cats.filter(x=>x.id!==c.id);const to=(D.cats.find(x=>x.id==='otro')||D.cats[0]).id;D.places.forEach(p=>{if(p.cat===c.id)p.cat=to});U.cats=U.cats.filter(x=>x!==c.id);save();renderAll();openSettings()});
   $('#s-addc').onclick=()=>{const v=$('#s-newc').value.trim();if(!v)return;addCat(v,$('#s-newe').dataset.v);openSettings()};
   $('#s-exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...D,photos:Object.fromEntries(PH)},null,2)],{type:'application/json'}));a.download=`mis-sitios-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
   $('#s-imp').onclick=()=>$('#impFile').click();
-  $('#s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));toast('Copiado. Pégalo en una nota para guardarlo')}catch(e){toast('No se ha podido copiar')}};
-  const w=$('#s-wipe');w.onclick=()=>{if(armed!=='wipe'){armed='wipe';w.textContent='¿Seguro? Toca otra vez';return}D.places=[];save();PH.clear();photoDB.clear().catch(()=>{});U.cats=[];U.zone='all';renderAll();closeSheet();toast('Sitios borrados')};
+  $('#s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));toast(T('Copiado. Pégalo en una nota para guardarlo','Copied. Paste it into a note to keep it'))}catch(e){toast(T('No se ha podido copiar','Could not copy'))}};
+  const w=$('#s-wipe');w.onclick=()=>{if(armed!=='wipe'){armed='wipe';w.textContent=T('¿Seguro? Toca otra vez','Sure? Tap again');return}D.places=[];save();PH.clear();photoDB.clear().catch(()=>{});U.cats=[];U.zone='all';renderAll();closeSheet();toast(T('Sitios borrados','Places deleted'))};
 }
 $('#impFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -853,8 +865,8 @@ $('#impFile').onchange=async e=>{
     (j.cats||[]).forEach(c=>{if(c&&c.id&&!D.cats.some(x=>x.id===c.id))D.cats.push(c)});
     for(const [k,v] of Object.entries(j.photos||{}))if(typeof v==='string'&&v.startsWith('data:image/')){
       await setPhoto(k,v);const p=D.places.find(x=>x.id===k);if(p){if(!p.photoV)p.photoV=Date.now();D.sync.have[k]=p.photoV}}
-    save();renderAll();fitAll();closeSheet();toast(`Importados ${j.places.length} sitios`);backfill();
-  }catch(err){toast('Ese archivo no es una copia válida')}
+    save();renderAll();fitAll();closeSheet();toast(T('Importados ','Imported ')+nPlaces(j.places.length));backfill();
+  }catch(err){toast(T('Ese archivo no es una copia válida','That file is not a valid backup'))}
 };
 
 /* ---------- Nearby: pending places around you ---------- */
@@ -863,9 +875,10 @@ function openNear(){
   if(!me){locate(openNear);return}
   const a=D.places.filter(p=>p.status==='want'&&p.lat!=null&&(!U.cats.length||U.cats.includes(p.cat))).sort((x,y)=>dd(x)-dd(y));
   const close=a.filter(p=>dd(p)<=2),openOnes=close.filter(p=>openState(p)?.open),pool=openOnes.length?openOnes:close.length?close:a.slice(0,5);
-  openSheet(`<h2>Pendientes cerca</h2>
-    <p class="sub">${a.length?(close.length?`${close.length} ${close.length===1?'sitio pendiente':'sitios pendientes'} a menos de 2 km.`:'Nada pendiente a menos de 2 km. Estos son los más cercanos.'):'No tienes sitios pendientes'+(U.cats.length?' de estos tipos.':'.')}${openOnes.length?` ${openOnes.length} ${openOnes.length===1?'está abierto':'están abiertos'} ahora.`:''}${U.cats.length?' Solo de los tipos que tienes elegidos.':''}</p>
-    ${a.length?'<div class="row"><button class="btn main" id="n-rand">🎲 Sorpréndeme</button></div>':''}
+  openSheet(`<h2>${T('Pendientes cerca','To visit nearby')}</h2>
+    <p class="sub">${EN?(a.length?(close.length?`${close.length} ${close.length===1?'place':'places'} to visit within 2 km.`:'Nothing to visit within 2 km. These are the closest.'):'You have no places to visit'+(U.cats.length?' of these types.':'.'))+(openOnes.length?` ${openOnes.length} ${openOnes.length===1?'is':'are'} open now.`:'')+(U.cats.length?' Only the types you have selected.':'')
+      :(a.length?(close.length?`${close.length} ${close.length===1?'sitio pendiente':'sitios pendientes'} a menos de 2 km.`:'Nada pendiente a menos de 2 km. Estos son los más cercanos.'):'No tienes sitios pendientes'+(U.cats.length?' de estos tipos.':'.'))+(openOnes.length?` ${openOnes.length} ${openOnes.length===1?'está abierto':'están abiertos'} ahora.`:'')+(U.cats.length?' Solo de los tipos que tienes elegidos.':'')}</p>
+    ${a.length?`<div class="row"><button class="btn main" id="n-rand">${T('🎲 Sorpréndeme','🎲 Surprise me')}</button></div>`:''}
     <ul id="n-list" class="cards">${(close.length?close:a).slice(0,close.length?20:5).map(card).join('')}</ul>`);
   const s=$('#sheet');
   s.querySelector('#n-list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openDetail(b.dataset.id)};
@@ -896,24 +909,25 @@ async function unpackShare(t){
 }
 const MAX_SHARE=150;
 function openShareOut(){
-  const a=filtered();if(!a.length){toast('No hay sitios que compartir con estos filtros');return}
-  openSheet(`<h2>Compartir sitios</h2>
-    <p class="sub">Vas a compartir ${a.length>MAX_SHARE?`los ${MAX_SHARE} primeros de los ${a.length}`:a.length===1?'el sitio':`los ${a.length} sitios`} que ves ahora en la lista, con tus filtros. Quien abra el enlace podrá verlos y añadirlos a su app.</p>
-    <label for="sh-name">Tu nombre</label>
-    <input id="sh-name" value="${esc(U.myName||'')}" placeholder="Para que sepan quién se los recomienda" autocomplete="name">
-    <div class="checks" style="margin-top:12px"><label><input type="checkbox" id="sh-notes"> Incluir mis notas</label><label><input type="checkbox" id="sh-rate"> Incluir mis estrellas</label></div>
-    <p class="hint">No se comparten tus fotos, ni quién te los recomendó, ni nada de tu cuenta.</p>
-    <div class="row" style="margin-top:16px"><button class="btn main" id="sh-go">Compartir enlace</button></div>`);
+  const a=filtered();if(!a.length){toast(T('No hay sitios que compartir con estos filtros','There are no places to share with these filters'));return}
+  openSheet(`<h2>${T('Compartir sitios','Share places')}</h2>
+    <p class="sub">${EN?`You are about to share ${a.length>MAX_SHARE?`the first ${MAX_SHARE} of the ${a.length} places`:a.length===1?'the place':`the ${a.length} places`} you see now in the list, with your filters. Whoever opens the link can see them and add them to their app.`
+      :`Vas a compartir ${a.length>MAX_SHARE?`los ${MAX_SHARE} primeros de los ${a.length}`:a.length===1?'el sitio':`los ${a.length} sitios`} que ves ahora en la lista, con tus filtros. Quien abra el enlace podrá verlos y añadirlos a su app.`}</p>
+    <label for="sh-name">${T('Tu nombre','Your name')}</label>
+    <input id="sh-name" value="${esc(U.myName||'')}" placeholder="${T('Para que sepan quién se los recomienda','So they know who is recommending them')}" autocomplete="name">
+    <div class="checks" style="margin-top:12px"><label><input type="checkbox" id="sh-notes"> ${T('Incluir mis notas','Include my notes')}</label><label><input type="checkbox" id="sh-rate"> ${T('Incluir mis estrellas','Include my stars')}</label></div>
+    <p class="hint">${T('No se comparten tus fotos, ni quién te los recomendó, ni nada de tu cuenta.','Your photos, who recommended them to you and your account are not shared.')}</p>
+    <div class="row" style="margin-top:16px"><button class="btn main" id="sh-go">${T('Compartir enlace','Share link')}</button></div>`);
   $('#sh-go').onclick=async()=>{
     const by=$('#sh-name').value.trim().slice(0,60),notes=$('#sh-notes').checked,rate=$('#sh-rate').checked;
     U.myName=by;saveUI();
     const list=a.slice(0,MAX_SHARE),ci=new Map(),c=[];
     const p=list.map(x=>{const k=cat(x.cat);if(!ci.has(x.cat)){ci.set(x.cat,c.length);c.push([k.name,emo(k),k.color])}
       return [x.name,ci.get(x.cat),x.lat,x.lng,x.address||'',x.city||'',x.region||'',x.country||'',x.gmaps||'',x.web||'',x.source||'',notes?x.notes||'':'',rate?x.rating||0:0,x.hours||'']});
-    let url;try{url=location.origin+location.pathname+'#s='+await packShare({v:1,by,c,p})}catch(e){toast('No se ha podido crear el enlace');return}
-    const title=(by?by+' te recomienda ':'Te recomiendo ')+list.length+(list.length===1?' sitio':' sitios');
+    let url;try{url=location.origin+location.pathname+'#s='+await packShare({v:1,by,c,p})}catch(e){toast(T('No se ha podido crear el enlace','Could not create the link'));return}
+    const title=(by?by+T(' te recomienda ',' recommends '):T('Te recomiendo ','I recommend '))+nPlaces(list.length);
     if(navigator.share){try{await navigator.share({title,text:title,url});return}catch(e){if(e&&e.name==='AbortError')return}}
-    try{await navigator.clipboard.writeText(url);toast('Enlace copiado. Pégalo en WhatsApp o donde quieras')}catch(e){toast('No se ha podido copiar el enlace')}
+    try{await navigator.clipboard.writeText(url);toast(T('Enlace copiado. Pégalo en WhatsApp o donde quieras','Link copied. Paste it in WhatsApp or wherever you like'))}catch(e){toast(T('No se ha podido copiar el enlace','Could not copy the link'))}
   };
 }
 // Everything in a shared link comes from someone else: validate and trim it before use.
@@ -921,27 +935,27 @@ const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 const num=(v,lo,hi)=>typeof v==='number'&&isFinite(v)&&v>=lo&&v<=hi?v:null;
 function readShare(d){
   if(!d||d.v!==1||!Array.isArray(d.p))throw new Error('format');
-  const cs=(Array.isArray(d.c)?d.c:[]).slice(0,100).map(x=>Array.isArray(x)?{name:str(x[0],60)||'Otros',emoji:firstChar(str(x[1],20))||'📍'}:{name:'Otros',emoji:'📍'});
+  const cs=(Array.isArray(d.c)?d.c:[]).slice(0,100).map(x=>Array.isArray(x)?{name:str(x[0],60)||T('Otros','Other'),emoji:firstChar(str(x[1],20))||'📍'}:{name:T('Otros','Other'),emoji:'📍'});
   const ps=d.p.slice(0,MAX_SHARE).filter(Array.isArray).map(x=>{const lat=num(x[2],-90,90),lng=num(x[3],-180,180),ok=lat!=null&&lng!=null;
-    return {name:str(x[0],120),c:cs[x[1]]||{name:'Otros',emoji:'📍'},lat:ok?lat:null,lng:ok?lng:null,address:str(x[4],200),city:str(x[5],100),region:str(x[6],100),country:str(x[7],100),
+    return {name:str(x[0],120),c:cs[x[1]]||{name:T('Otros','Other'),emoji:'📍'},lat:ok?lat:null,lng:ok?lng:null,address:str(x[4],200),city:str(x[5],100),region:str(x[6],100),country:str(x[7],100),
       gmaps:str(x[8],2000),web:str(x[9],500),source:str(x[10],500),notes:str(x[11],2000),rating:Math.round(num(x[12],0,5)||0),hours:str(x[13],300)}}).filter(p=>p.name);
   return {by:str(d.by,60),places:ps};
 }
 const isDup=p=>D.places.some(x=>x.name.toLowerCase()===p.name.toLowerCase()&&(x.lat==null||p.lat==null||dist(x,p)<.3));
 function openShareIn(d){
-  const {by,places}=d,fresh=places.filter(p=>!isDup(p)),who=by||'Alguien';
-  if(!places.length){toast('Ese enlace no tiene sitios');return}
-  openSheet(`<h2>${esc(who)} te recomienda ${places.length} ${places.length===1?'sitio':'sitios'}</h2>
-    <p class="sub">${fresh.length?`Se añadirán como pendientes${by?', con «'+esc(by)+'» como quien te los recomendó':''}.`:'Ya los tienes todos guardados.'}</p>
-    <ul class="shlist">${places.map(p=>`<li class="${isDup(p)?'dup':''}"><span class="e">${esc(p.c.emoji)}</span><span><b>${esc(p.name)}</b><small>${esc([p.c.name,p.city].filter(Boolean).join(' · '))}${isDup(p)?' · Ya lo tienes':''}</small></span></li>`).join('')}</ul>
-    <div class="row" style="margin-top:16px"><button class="btn" id="si-no">Ahora no</button>${fresh.length?`<button class="btn main" id="si-add">Añadir ${fresh.length}</button>`:''}</div>`);
+  const {by,places}=d,fresh=places.filter(p=>!isDup(p)),who=by||T('Alguien','Someone');
+  if(!places.length){toast(T('Ese enlace no tiene sitios','That link has no places'));return}
+  openSheet(`<h2>${esc(who)} ${T('te recomienda','recommends')} ${nPlaces(places.length)}</h2>
+    <p class="sub">${fresh.length?(EN?`They will be added as places to visit${by?', with “'+esc(by)+'” as who recommended them':''}.`:`Se añadirán como pendientes${by?', con «'+esc(by)+'» como quien te los recomendó':''}.`):T('Ya los tienes todos guardados.','You already have them all.')}</p>
+    <ul class="shlist">${places.map(p=>`<li class="${isDup(p)?'dup':''}"><span class="e">${esc(p.c.emoji)}</span><span><b>${esc(p.name)}</b><small>${esc([p.c.name,p.city].filter(Boolean).join(' · '))}${isDup(p)?T(' · Ya lo tienes',' · Already saved'):''}</small></span></li>`).join('')}</ul>
+    <div class="row" style="margin-top:16px"><button class="btn" id="si-no">${T('Ahora no','Not now')}</button>${fresh.length?`<button class="btn main" id="si-add">${T('Añadir','Add')} ${fresh.length}</button>`:''}</div>`);
   $('#si-no').onclick=closeSheet;
   const add=$('#si-add');if(add)add.onclick=()=>{
     const now=Date.now();
-    fresh.forEach((p,i)=>{const c=addCat(p.c.name,p.c.emoji),stars=p.rating?`${'★'.repeat(p.rating)}${'☆'.repeat(5-p.rating)} según ${who}`:'';
+    fresh.forEach((p,i)=>{const c=addCat(p.c.name,p.c.emoji),stars=p.rating?`${'★'.repeat(p.rating)}${'☆'.repeat(5-p.rating)} ${T('según','from')} ${who}`:'';
       D.places.push({id:uid(),name:p.name,cat:c.id,rating:0,status:'want',web:p.web,gmaps:p.gmaps,source:p.source,notes:[p.notes,stars].filter(Boolean).join('\n'),
         address:p.address,city:p.city,region:p.region,country:p.country,lat:p.lat,lng:p.lng,who:by,visited:'',again:'',hours:p.hours,created:now+i})});
-    save();renderAll();fitAll();closeSheet();toast(`Añadidos ${fresh.length} ${fresh.length===1?'sitio':'sitios'}`);backfill();
+    save();renderAll();fitAll();closeSheet();toast(T('Añadidos ','Added ')+nPlaces(fresh.length));backfill();
   };
 }
 // Links opened from outside: "#s=…" (a shared selection) and "?share_text=…" (Android share sheet).
@@ -949,10 +963,25 @@ async function handleIncoming(){
   const h=location.hash,q=new URLSearchParams(location.search);
   const shared=['share_title','share_text','share_url'].map(k=>q.get(k)||'').filter(Boolean).join('\n');
   if(h.startsWith('#s=')||shared)history.replaceState(null,'',location.pathname);
-  if(h.startsWith('#s=')){try{openShareIn(readShare(await unpackShare(h.slice(3))))}catch(e){toast('Ese enlace de sitios no es válido o está incompleto',4000)}}
+  if(h.startsWith('#s=')){try{openShareIn(readShare(await unpackShare(h.slice(3))))}catch(e){toast(T('Ese enlace de sitios no es válido o está incompleto','That link is not valid or is incomplete'),4000)}}
   else if(shared){endPick();lastPaste='';draft=newDraft();openForm();takeText(shared)}
 }
 addEventListener('hashchange',()=>{if(location.hash.startsWith('#s='))handleIncoming()});
+
+/* ---------- Static texts of index.html in English ---------- */
+if(EN){
+  const attr=(q,k,v)=>{const e=$(q);if(e)e.setAttribute(k,v)},txt=(q,v)=>{const e=$(q);if(e)e.textContent=v};
+  [['#setBtn','aria-label','Settings, types and backup'],['#q','placeholder','Search place, area, note…'],['#q','aria-label','Search'],
+   ['#zoneSel','aria-label','City, region or country'],['#side','aria-label','Place types'],['#sideClose','aria-label','Fold the types bar'],
+   ['#sideOpen','aria-label','Unfold the types bar'],['#locBtn','aria-label','Centre on my location'],['#statusSel','aria-label','Status'],
+   ['#sortSel','aria-label','Sort'],['#shareBtn','aria-label','Share these places'],['#shareBtn','title','Share these places'],['#addBtn','aria-label','Add place']
+  ].forEach(([q,k,v])=>attr(q,k,v));
+  [['#side h3','Types'],['#nearBtn','🎯 To visit nearby'],['#pickBar span','Tap the map where the place is'],['#pickCancel','Cancel']].forEach(([q,v])=>txt(q,v));
+  const opt={all:'All',want:'To visit',been:'Been there'},sort={recent:'Recent',near:'Near me',rating:'Best rated',name:'A–Z',city:'By city',cat:'By type',who:'By person'};
+  document.querySelectorAll('#statusSel option').forEach(o=>o.textContent=opt[o.value]||o.textContent);
+  document.querySelectorAll('#sortSel option').forEach(o=>o.textContent=sort[o.value]||o.textContent);
+  const view={map:'Map',list:'List',album:'Album'};document.querySelectorAll('.seg button').forEach(b=>b.textContent=view[b.dataset.view]);
+}
 
 /* ---------- Event wiring & boot ---------- */
 $('#sideList').onclick=e=>{if(e.target.closest('[data-add]')){openCats(true);return}const b=e.target.closest('[data-cat]');if(b)toggleCat(b.dataset.cat)};

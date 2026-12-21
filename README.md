@@ -6,7 +6,7 @@ A lightweight personal app to save recommended places (vintage shops, restaurant
 
 I built it because I loved the original simplicity of list-based place apps like Hypelist and wanted a focused version for my own use: save a place in seconds, see what I have nearby, and jump to Google Maps when I want to go.
 
-> The interface is in Spanish, since this is the app I use day to day.
+> The interface is available in Spanish and English.
 
 ## Features
 
@@ -24,6 +24,7 @@ I built it because I loved the original simplicity of list-based place apps like
 - **Photos**: add your own photo to a place (resized on the device and stored in IndexedDB); places without one show an illustration built from their category's emoji and colour.
 - **Where you found it**: save the reel or TikTok that recommended the place and open it from its card.
 - **Emoji categories**: each category has its own emoji and colour on pins and cards, editable from the settings. Categories are picked from a foldable sidebar on tablets and desktop, or a menu on phones.
+- **Spanish and English**: follows the device language, or choose it in the settings. Your own data (types, notes) is never translated.
 - **Light, dark or automatic theme**, and three map styles: soft colour (default), grey and full colour.
 - **Place card** with 1–5 star rating, "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
 - **Cloud sync with Google sign-in** (optional): places, categories and photos are saved to Supabase and synced across devices; each user only sees their own data. Without an account the app works fully offline on the device.
