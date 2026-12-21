@@ -19,21 +19,14 @@
  */
 const $=s=>document.querySelector(s);
 const KEY='mis-sitios-v1',UIKEY='mis-sitios-ui-v1',CATS_V=3;
+// A short starting set for new users; anyone can add their own types (e.g. "Tiendas vintage").
 const DEF_CATS=[
-  {id:'vintage',name:'Tiendas vintage',color:'#8b5cf6',emoji:'👗'},
-  {id:'tienda',name:'Otras tiendas',color:'#c026d3',emoji:'🛍️'},
   {id:'rest',name:'Restaurantes',color:'#ef4444',emoji:'🍽️'},
+  {id:'cafe',name:'Cafeterías y dulces',color:'#a16207',emoji:'☕'},
   {id:'bar',name:'Bares',color:'#db2777',emoji:'🍸'},
-  {id:'cafe',name:'Cafeterías',color:'#a16207',emoji:'☕'},
-  {id:'dulces',name:'Dulces y heladerías',color:'#f472b6',emoji:'🍦'},
-  {id:'mercadillo',name:'Mercadillos',color:'#f59e0b',emoji:'🧺'},
-  {id:'taller',name:'Talleres',color:'#059669',emoji:'🎨'},
-  {id:'museo',name:'Museos y cultura',color:'#4338ca',emoji:'🏛️'},
-  {id:'atraccion',name:'Atracciones',color:'#2563eb',emoji:'🎡'},
-  {id:'mirador',name:'Miradores',color:'#0891b2',emoji:'🌅'},
-  {id:'libreria',name:'Librerías',color:'#78716c',emoji:'📚'},
-  {id:'naturaleza',name:'Naturaleza',color:'#65a30d',emoji:'🌳'},
-  {id:'playa',name:'Playas',color:'#38bdf8',emoji:'🏖️'},
+  {id:'tienda',name:'Tiendas',color:'#c026d3',emoji:'🛍️'},
+  {id:'museo',name:'Cultura y ocio',color:'#4338ca',emoji:'🏛️'},
+  {id:'naturaleza',name:'Aire libre',color:'#65a30d',emoji:'🌳'},
   {id:'alojamiento',name:'Alojamientos',color:'#334155',emoji:'🛏️'},
   {id:'otro',name:'Otros',color:'#94a3b8',emoji:'📍'}];
 const PALETTE=['#e11d48','#7c3aed','#0d9488','#ca8a04','#9333ea','#16a34a','#dc2626','#0284c7','#d97706','#4d7c0f'];
@@ -41,7 +34,11 @@ const PALETTE=['#e11d48','#7c3aed','#0d9488','#ca8a04','#9333ea','#16a34a','#dc2
 const fresh=()=>({places:[],cats:DEF_CATS.map(c=>({...c,updated:0})),catsV:CATS_V});
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 let D=load(KEY)||fresh();
-let U=Object.assign({view:'map',cat:'all',zone:'all',status:'all',sort:'recent',q:'',mapStyle:'soft',theme:'auto'},load(UIKEY)||{});
+let U=Object.assign({view:'map',cats:[],zone:'all',status:'all',sort:'recent',q:'',mapStyle:'soft',theme:'auto'},load(UIKEY)||{});
+// Type filter: U.cats lists the selected type ids; empty means all types. (Older versions kept one id in U.cat.)
+if(U.cat)U.cats=U.cat==='all'?[]:[U.cat];
+if(!Array.isArray(U.cats))U.cats=[];
+delete U.cat;
 let me=null,draft=null,picking=false,armed=null;
 
 const SYNC0=()=>({owner:null,seen:{p:{},c:{}},pushed:{p:{},c:{}},ph:{},have:{},last:0});
@@ -162,7 +159,7 @@ const ZONES=[['country','Países'],['region','Regiones'],['city','Ciudades']];
 function zoneOk(p){if(U.zone==='all')return true;const i=U.zone.indexOf(':');return p[U.zone.slice(0,i)]===U.zone.slice(i+1)}
 function filtered(){
   const q=U.q.trim().toLowerCase();
-  const a=D.places.filter(p=>(U.cat==='all'||p.cat===U.cat)&&zoneOk(p)&&(U.status==='all'||p.status===U.status)
+  const a=D.places.filter(p=>(!U.cats.length||U.cats.includes(p.cat))&&zoneOk(p)&&(U.status==='all'||p.status===U.status)
     &&(!q||[p.name,p.address,p.city,p.region,p.country,p.notes].join(' ').toLowerCase().includes(q)));
   if(U.sort==='near'&&me)a.sort((x,y)=>dd(x)-dd(y));
   else if(U.sort==='rating')a.sort((x,y)=>(y.rating||0)-(x.rating||0));
@@ -240,7 +237,18 @@ function endPick(){picking=false;$('#pickBar').hidden=true}
 function catListHTML(){
   const n=id=>D.places.filter(p=>id==='all'||p.cat===id).length;
   return [{id:'all',name:'Todos los tipos',emoji:'✨',color:'#888'},...D.cats].map(c=>{const k=n(c.id);
-    return `<li><button data-cat="${esc(c.id)}" class="${U.cat===c.id?'on':''}${k||c.id==='all'?'':' zero'}" style="--c:${esc(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`}).join('');
+    return `<li><button data-cat="${esc(c.id)}" class="${catOn(c.id)?'on':''}${k||c.id==='all'?'':' zero'}" aria-pressed="${catOn(c.id)}" style="--c:${esc(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`}).join('');
+}
+// "Todos los tipos" clears the selection; any other type is toggled, so several can be combined.
+const catOn=id=>id==='all'?!U.cats.length:U.cats.includes(id);
+function toggleCat(id){
+  if(id==='all')U.cats=[];else{const i=U.cats.indexOf(id);if(i>-1)U.cats.splice(i,1);else U.cats.push(id)}
+  renderAll();if(U.view==='map')fitAll();
+}
+// Short label of the current selection, for the filter button.
+function catLabel(){
+  const a=U.cats.map(cat);
+  return !a.length?'Todos los tipos':a.length===1?emo(a[0])+' '+a[0].name:a.map(emo).join('')+' '+a.length+' tipos';
 }
 const addTile='<li><button class="addcat" data-add="1"><span class="e">＋</span>Nuevo tipo</button></li>';
 // Creates a category (kept before "Otros") or returns the existing one with that name.
@@ -250,25 +258,30 @@ function addCat(name,emoji){
   const o=D.cats.findIndex(x=>x.id==='otro');D.cats.splice(o>-1?o:D.cats.length,0,c);save();renderAll();return c;
 }
 function renderCats(){
-  if(U.cat!=='all'&&!D.cats.some(c=>c.id===U.cat))U.cat='all';
+  U.cats=U.cats.filter(id=>D.cats.some(c=>c.id===id));
   $('#sideList').innerHTML=catListHTML()+addTile;
-  const c=U.cat==='all'?null:cat(U.cat),b=$('#catBtn');
-  b.innerHTML=c?`${esc(emo(c))} <span>${esc(c.name)}</span>`:'<span>Todos los tipos</span>';
-  b.classList.toggle('on',!!c);
-  $('#sideOpen').textContent=(c?emo(c)+' '+c.name:'Tipos')+' »';
+  const b=$('#catBtn');
+  b.innerHTML=`<span>${esc(catLabel())}</span>`;
+  b.classList.toggle('on',U.cats.length>0);
+  $('#sideOpen').textContent=(U.cats.length?catLabel():'Tipos')+' »';
 }
 function openCats(adding){
-  openSheet(`<h2>Tipos</h2><p class="sub">Elige qué tipo de sitios quieres ver.</p><ul class="clist">${catListHTML()}${addTile}</ul>
+  openSheet(`<h2>Tipos</h2><p class="sub">Elige qué tipos de sitios quieres ver. Puedes marcar varios.</p><ul class="clist">${catListHTML()}${addTile}</ul>
     <div id="c-box" hidden><p class="hint" style="margin:14px 0 6px">Toca el emoji para cambiarlo.</p>
     <div class="row erow" style="margin-top:0"><button type="button" class="ebtn" id="c-emo" data-v="📍" aria-label="Elegir emoji">📍</button><input id="c-name" placeholder="Nombre del tipo nuevo" autocomplete="off"><button type="button" class="btn main" id="c-make" style="flex:none">Crear</button><button type="button" class="x" id="c-cancel" aria-label="Cancelar">×</button></div></div>
-    ${emojiGrid()}`);
+    ${emojiGrid()}
+    <div class="row" style="margin-top:16px"><button type="button" class="btn main" id="c-done"></button></div>`);
   const s=$('#sheet');wireEmoji(s);
+  // The sheet stays open while choosing; the button shows how many places the selection gives.
+  const mark=()=>{s.querySelectorAll('.clist [data-cat]').forEach(b=>{const on=catOn(b.dataset.cat);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+    const n=filtered().length;$('#c-done').textContent='Ver '+n+(n===1?' sitio':' sitios')};
+  mark();$('#c-done').onclick=closeSheet;
   const tile=s.querySelector('.clist [data-add]').parentElement;
   const open=()=>{tile.hidden=true;$('#c-box').hidden=false;requestAnimationFrame(()=>$('#c-box').scrollIntoView({block:'nearest',behavior:'smooth'}))};
   $('#c-cancel').onclick=()=>{$('#c-box').hidden=true;s.querySelector('.egrid').hidden=true;tile.hidden=false;$('#c-name').value=''};
   s.querySelector('.clist').onclick=e=>{
     if(e.target.closest('[data-add]')){open();return}
-    const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;closeSheet();renderAll();if(U.view==='map')fitAll()};
+    const b=e.target.closest('[data-cat]');if(!b)return;toggleCat(b.dataset.cat);mark()};
   const make=()=>{const v=$('#c-name').value.trim();if(!v){$('#c-name').focus();return}
     const c=addCat(v,$('#c-emo').dataset.v);toast('Tipo “'+c.name+'” creado');openCats()};
   $('#c-make').onclick=make;$('#c-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();make()}});
@@ -341,24 +354,25 @@ function openDetail(id){
 }
 
 /* ---------- Geodata: OpenStreetMap lookups ---------- */
-// OSM "key:value" tags → category id. First match wins, so specific rules go first.
+// OSM "key:value" tags → category ids, in order of preference (the first one the user has is used).
+// First matching rule wins, so specific rules go first.
 const OSM_CAT=[
   ['rest',/^amenity:(restaurant|fast_food|food_court)$/],
   ['bar',/^amenity:(bar|pub|biergarten|nightclub)$/],
   ['cafe',/^amenity:cafe$|^shop:(coffee|tea)$/],
-  ['dulces',/^amenity:ice_cream$|^shop:(pastry|confectionery|chocolate|bakery)$/],
-  ['vintage',/^shop:(second_hand|antiques|charity|vintage)$/],
-  ['libreria',/^shop:books$/],
-  ['mercadillo',/^amenity:marketplace$/],
-  ['mirador',/^tourism:viewpoint$/],
+  ['dulces cafe',/^amenity:ice_cream$|^shop:(pastry|confectionery|chocolate|bakery)$/],
+  ['vintage tienda',/^shop:(second_hand|antiques|charity|vintage)$/],
+  ['libreria tienda',/^shop:books$/],
+  ['mercadillo tienda',/^amenity:marketplace$/],
+  ['mirador naturaleza',/^tourism:viewpoint$/],
   ['museo',/^tourism:(museum|gallery)$|^amenity:(arts_centre|theatre)$|^historic:/],
-  ['atraccion',/^tourism:(attraction|theme_park|zoo|aquarium)$|^leisure:(water_park|escape_game|amusement_arcade)$/],
-  ['playa',/^natural:beach$|^leisure:beach_resort$/],
+  ['atraccion museo',/^tourism:(attraction|theme_park|zoo|aquarium)$|^leisure:(water_park|escape_game|amusement_arcade)$/],
+  ['playa naturaleza',/^natural:beach$|^leisure:beach_resort$/],
   ['naturaleza',/^leisure:(park|garden|nature_reserve)$|^natural:|^boundary:(national_park|protected_area)$/],
   ['alojamiento',/^tourism:(hotel|hostel|guest_house|apartment|motel|camp_site)$/],
   ['taller',/^craft:|^shop:craft$|^amenity:(studio|workshop)$/],
   ['tienda',/^shop:/]];
-function catFromOsm(k,v){const s=k+':'+v,m=OSM_CAT.find(([id,re])=>re.test(s)&&D.cats.some(c=>c.id===id));return m?m[0]:null}
+function catFromOsm(k,v){const s=k+':'+v;for(const [ids,re] of OSM_CAT)if(re.test(s)){const id=ids.split(' ').find(id=>D.cats.some(c=>c.id===id));if(id)return id}return null}
 function adminFrom(a){
   return {address:[a.road||a.pedestrian||a.square||a.footway,a.house_number].filter(Boolean).join(' '),
     city:a.city||a.town||a.village||a.municipality||'',region:a.state||a.province||'',country:a.country||''};
@@ -398,8 +412,8 @@ function splitPaste(t){
   return {url,name:first[0]||'',hint:first[1]||lines[1]||''};
 }
 function newDraft(){
-  return {id:null,name:'',cat:U.cat!=='all'?U.cat:'otro',rating:0,status:'want',web:'',gmaps:'',source:'',notes:'',
-    address:'',city:'',region:'',country:'',lat:null,lng:null,_catAuto:U.cat==='all',_auto:''};
+  return {id:null,name:'',cat:U.cats.length===1?U.cats[0]:'otro',rating:0,status:'want',web:'',gmaps:'',source:'',notes:'',
+    address:'',city:'',region:'',country:'',lat:null,lng:null,_catAuto:U.cats.length!==1,_auto:''};
 }
 const setAuto=(msg,busy)=>{draft._auto=msg;draft._busy=!!busy;const el=$('#f-auto');if(el){el.textContent=msg;el.hidden=!msg;el.classList.toggle('busy',!!busy)}};
 
@@ -663,7 +677,7 @@ async function signOut(){
   try{await sb.auth.signOut()}catch(e){}
   session=null;D=fresh();D.sync=SYNC0();PH.clear();await photoDB.clear().catch(()=>{});
   try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
-  U.cat='all';U.zone='all';renderAll();closeSheet();toast('Sesión cerrada');
+  U.cats=[];U.zone='all';renderAll();closeSheet();toast('Sesión cerrada');
 }
 const ago=t=>{if(!t)return 'todavía no';const m=Math.round((Date.now()-t)/60000);return m<1?'ahora mismo':m<60?`hace ${m} min`:`hace ${Math.round(m/60)} h`};
 function accountHTML(){
@@ -714,12 +728,12 @@ function openSettings(){
   s.querySelectorAll('[data-cc]').forEach(el=>el.oninput=()=>{D.cats[+el.dataset.cc].color=el.value;save();renderAll()});
   s.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{if(D.cats.length<2){toast('Necesitas al menos un tipo');return}
     const c=D.cats[+b.dataset.dc];if(armed!=='c'+c.id){armed='c'+c.id;b.textContent='?';toast('Toca otra vez: sus sitios pasarán a otro tipo');return}
-    D.cats=D.cats.filter(x=>x.id!==c.id);const to=(D.cats.find(x=>x.id==='otro')||D.cats[0]).id;D.places.forEach(p=>{if(p.cat===c.id)p.cat=to});if(U.cat===c.id)U.cat='all';save();renderAll();openSettings()});
+    D.cats=D.cats.filter(x=>x.id!==c.id);const to=(D.cats.find(x=>x.id==='otro')||D.cats[0]).id;D.places.forEach(p=>{if(p.cat===c.id)p.cat=to});U.cats=U.cats.filter(x=>x!==c.id);save();renderAll();openSettings()});
   $('#s-addc').onclick=()=>{const v=$('#s-newc').value.trim();if(!v)return;addCat(v,$('#s-newe').dataset.v);openSettings()};
   $('#s-exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...D,photos:Object.fromEntries(PH)},null,2)],{type:'application/json'}));a.download=`mis-sitios-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
   $('#s-imp').onclick=()=>$('#impFile').click();
   $('#s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));toast('Copiado. Pégalo en una nota para guardarlo')}catch(e){toast('No se ha podido copiar')}};
-  const w=$('#s-wipe');w.onclick=()=>{if(armed!=='wipe'){armed='wipe';w.textContent='¿Seguro? Toca otra vez';return}D.places=[];save();PH.clear();photoDB.clear().catch(()=>{});U.cat='all';U.zone='all';renderAll();closeSheet();toast('Sitios borrados')};
+  const w=$('#s-wipe');w.onclick=()=>{if(armed!=='wipe'){armed='wipe';w.textContent='¿Seguro? Toca otra vez';return}D.places=[];save();PH.clear();photoDB.clear().catch(()=>{});U.cats=[];U.zone='all';renderAll();closeSheet();toast('Sitios borrados')};
 }
 $('#impFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -734,7 +748,7 @@ $('#impFile').onchange=async e=>{
 };
 
 /* ---------- Event wiring & boot ---------- */
-$('#sideList').onclick=e=>{if(e.target.closest('[data-add]')){openCats(true);return}const b=e.target.closest('[data-cat]');if(!b)return;U.cat=b.dataset.cat;renderAll();if(U.view==='map')fitAll()};
+$('#sideList').onclick=e=>{if(e.target.closest('[data-add]')){openCats(true);return}const b=e.target.closest('[data-cat]');if(b)toggleCat(b.dataset.cat)};
 $('#catBtn').onclick=()=>openCats();  // not openCats directly: the click event would count as "adding"
 $('#sideClose').onclick=()=>{U.side='off';saveUI();applySide()};
 $('#sideOpen').onclick=()=>{U.side='on';saveUI();applySide()};
