@@ -12,7 +12,7 @@
  */
 const V = 'v2';
 const APP = 'app-' + V, LIBS = 'libs-' + V, TILES = 'tiles-' + V, MAX_TILES = 800;
-const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/config.js', 'manifest.webmanifest', 'assets/icon-180.png', 'assets/icon-512.png'];
+const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/config.js', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png'];
 const LIB_HOSTS = ['cdnjs.cloudflare.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
