@@ -32,7 +32,7 @@ Recommendations come from everywhere: a friend's message, a reel, a Google Maps 
 
 - **Local-first with cloud sync**: the app reads and writes on the device, works offline and syncs in the background with Supabase (last write wins, deletions as tombstones, versioned photos in a private bucket).
 - **Security in the database**: Row Level Security on every table and on the photos, including shared lists where members read each other's places but can only remove their own. The policies were tested against a real Postgres with users trying to read, join and edit what they should not.
-- **Hardened front end**: a strict Content Security Policy, no code from CDNs (libraries are vendored with pinned SHA-512 hashes), everything escaped before it reaches the DOM, and a CAPTCHA on username sign-up.
+- **Hardened front end**: a strict Content Security Policy, no code from CDNs (libraries are vendored with pinned SHA-512 hashes), everything escaped before it reaches the DOM, and a CAPTCHA and a check against easy-to-guess passwords on username sign-up.
 - **No framework, no backend of my own**: vanilla JavaScript, HTML and CSS served as static files, with a service worker for offline use, Spanish and English, and light and dark themes.
 - **Done in the browser**: parsing Google Takeout exports (.zip included, with `DecompressionStream`), compressing a whole selection into a share link, creating calendar files with alarms, and working out the country of each place from map outlines.
 
@@ -118,7 +118,8 @@ index.html            App shell
 css/styles.css        Styles (light and dark themes)
 js/app.js             App logic: data model, map, views, forms, search, sync, backup
 js/theme.js           Applies the saved theme before the page is drawn
-js/config.js          Supabase settings: empty in the repository (local-only); written by the build on Vercel
+js/captcha.js         "Not a robot" check (Cloudflare Turnstile) when creating a user or signing in
+js/config.js          Public settings: the Turnstile site key; Supabase is empty here and written by the build on Vercel
 supabase/schema.sql   Tables, Row Level Security policies, shared lists and photo storage
 sw.js                 Service worker (offline use)
 manifest.webmanifest  Web app manifest (share target and home-screen shortcuts)
@@ -135,7 +136,7 @@ Serve the folder with any static server (`python3 -m http.server`) and open it o
 
 ## Deployment
 
-The live version is hosted on **Vercel**, with **Supabase** for sign-in, the database and photo storage, and **Cloudflare Turnstile** as the CAPTCHA. The database schema and its Row Level Security policies are in [`supabase/schema.sql`](supabase/schema.sql). The build ([`scripts/build.mjs`](scripts/build.mjs)) writes the public configuration from the `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `TURNSTILE_SITE_KEY` environment variables, and refuses to run with a secret key.
+The live version is hosted on **Vercel**, with **Supabase** for sign-in, the database and photo storage, and **Cloudflare Turnstile** as the CAPTCHA. The database schema and its Row Level Security policies are in [`supabase/schema.sql`](supabase/schema.sql). The build ([`scripts/build.mjs`](scripts/build.mjs)) writes the public configuration from the `SUPABASE_URL` and `SUPABASE_ANON_KEY` environment variables, and refuses to run with a secret key. The public Turnstile site key is in [`js/config.js`](js/config.js); its secret key is only in Supabase.
 
 ## License and disclaimer
 
