@@ -17,7 +17,7 @@ const APP = 'app-' + V, TILES = 'tiles-' + V, MAX_TILES = 800;
 const SHELL = ['./', 'index.html', 'css/styles.css', 'js/theme.js', 'js/captcha.js', 'js/app.js', 'js/config.js', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/maplibre/maplibre-gl.js',
   'vendor/maplibre/leaflet-maplibre-gl.js', 'vendor/supabase/supabase.js', 'vendor/fonts/fonts.css',
-  'assets/icon-32.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png'];
+  'assets/icon-32.png?v=2', 'assets/icon-180.png?v=2', 'assets/icon-192.png?v=2', 'assets/icon-512.png?v=2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
