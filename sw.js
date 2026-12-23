@@ -3,10 +3,11 @@
  * Copyright (c) 2026 Victoria Carbonell Sánchez.
  * Licensed under the PolyForm Strict License 1.0.0. See LICENSE.
  *
- * - App files and libraries: served from the cache at once and refreshed in the background
- *   (stale-while-revalidate), so a new version shows up on the next visit.
- * - Opening the app: network first, so a deploy is picked up right away; the cached page
- *   is the fallback when offline.
+ * - Opening the app and its code (HTML, CSS, JS, config, manifest): network first, so a deploy
+ *   is picked up on the first visit and the page never runs with code from the previous
+ *   version; the cache is the fallback when offline or when the network takes over 4 s.
+ * - Images, the world map data and libraries: served from the cache at once and refreshed in
+ *   the background (stale-while-revalidate): they rarely change.
  * - Map tiles: kept in their own cache, capped, so areas you have seen still show offline.
  * - Data services (Supabase, Nominatim, Photon) always go to the network: they are never cached.
  */
@@ -37,19 +38,34 @@ async function swr(req, name, max) {
   return hit || net;
 }
 
+// Network first, with the cached copy when offline or slow. The network answer still refreshes
+// the cache when it arrives late.
+async function netFirst(req, key) {
+  const cache = await caches.open(APP);
+  const net = fetch(req).then(res => {
+    if (res && res.ok) cache.put(key || req, res.clone());
+    return res;
+  });
+  net.catch(() => {});  // a late failure after the cached copy was used is not an error
+  const slow = new Promise(ok => setTimeout(ok, 4000)).then(() => cache.match(key || req));
+  try {
+    return await Promise.race([net, slow.then(hit => hit || net)]);
+  } catch (e) {
+    return (await cache.match(key || req)) || Response.error();
+  }
+}
+const CODE = /\.(html|css|js|webmanifest)$|\/$/;
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (req.mode === 'navigate') {
     // ?share_text=… (Android share) and #s=… (shared links) still open the cached page.
-    e.respondWith(fetch(req).then(res => {
-      caches.open(APP).then(c => c.put('index.html', res.clone()));
-      return res;
-    }).catch(() => caches.match('index.html')));
+    e.respondWith(netFirst(req, 'index.html'));
     return;
   }
-  if (url.origin === location.origin) { e.respondWith(swr(req, APP)); return; }
+  if (url.origin === location.origin) { e.respondWith(CODE.test(url.pathname) ? netFirst(req) : swr(req, APP)); return; }
   if (LIB_HOSTS.includes(url.hostname)) { e.respondWith(swr(req, LIBS)); return; }
   if (url.hostname === 'tiles.openfreemap.org') { e.respondWith(swr(req, TILES, MAX_TILES)); return; }
   // Everything else (Supabase, Nominatim, Photon, OSM tiles…) goes straight to the network.
