@@ -12,6 +12,12 @@ I built it because I loved the original simplicity of list-based place apps like
 
 - **Paste a Google Maps link and the rest fills itself.** The app reads the name and coordinates from the link (or finds the place by name when it is a short share link), then looks it up in OpenStreetMap to complete the address, city, region, country, website and category.
 - **Save from Instagram, TikTok or Google Maps**: on Android the installed app appears in the share sheet; on iPhone, copy the link and tap “Pegar” in the form. Video links go to “where you found it”, map links fill in the place.
+- **“Where shall we go today?”**: tell the app what you fancy (places to visit or favourites, type, distance, maximum price, tags, open now) and it picks one at random, without repeating until all have come up.
+- **Tags, price and what to order**: free tags such as “terrace” or “dog friendly”, a € to €€€€ price and the dishes to try. Filter by tags (places with all of them), by price and by your minimum rating.
+- **Places with dates**: markets, exhibitions or pop-ups that are only on for a while. The app flags the ones that end within a week, and adds them to your calendar with a real reminder two days before they end (plans with a date get one the evening before).
+- **Your travel map**: the countries and cities you have been to, coloured on a world map, plus the countries where you still have places to visit.
+- **Shared lists with friends** (needs cloud sync): you and your friends add places to the same list and see them on the map. People join with an invite link the owner can replace at any time; each person can only remove what they added, and personal notes and photos are never shared unless you choose to include your notes.
+- **Home-screen shortcuts** (Android): press and hold the icon to add a place, ask “where shall we go today?” or see what is nearby.
 - **Pending places nearby**: one tap lists what you still want to visit within 2 km (open ones first), with a “surprise me” button.
 - **Who recommended it**: save the person, see all their recommendations from a place card, and group the list by person.
 - **Visit diary and photo album**: date of the visit and “would you go back?”, up to 20 photos per place (swipe through them on the place card, pick the cover), and an album view with all your photos grouped by month.
@@ -31,17 +37,19 @@ I built it because I loved the original simplicity of list-based place apps like
 - **Emoji categories**: each category has its own emoji and colour on pins and cards, editable from the settings. Categories are picked from a foldable sidebar on tablets and desktop, or a menu on phones.
 - **Spanish and English**: follows the device language, or choose it in the settings. Your own data (types, notes) is never translated.
 - **Light, dark or automatic theme**, and three map styles: soft colour (default), grey and full colour.
-- **Place card** with 1–5 star rating, "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
+- **Place card** with 1–5 star rating (also a filter and a “favourites” option when picking a place), "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
 - **Cloud sync with Google sign-in** (optional): places, categories, plans and photos are saved to Supabase and synced across devices; each user only sees their own data. Without an account the app works fully offline on the device.
 - **JSON backup**: export and import, as an extra safety copy.
 - **Installable** on iOS/Android home screens as a web app.
 
 ## Tech stack
 
-- Vanilla JavaScript (ES2020), HTML and CSS: no framework and no build step.
+- Vanilla JavaScript (ES2020), HTML and CSS: no framework, and no build step needed (Vercel uses a small one only to write the configuration).
 - [Leaflet](https://leafletjs.com/) with a [MapLibre GL](https://maplibre.org/) vector basemap: [OpenFreeMap](https://openfreemap.org/) styles (Positron recoloured at runtime, or Liberty), with OpenStreetMap raster tiles as a fallback.
 - Geodata from OpenStreetMap: [Photon](https://photon.komoot.io/) for place search and [Nominatim](https://nominatim.org/) for addresses, websites and categories.
 - [Supabase](https://supabase.com/) for sign-in (Google), Postgres and file storage, with Row Level Security.
+- Country outlines from [Natural Earth](https://www.naturalearthdata.com/) (1:110m, public domain), via [world-atlas](https://github.com/topojson/world-atlas); country names from the browser (`Intl.DisplayNames`).
+- Calendar files in iCalendar format (`.ics`), generated on the device.
 - `localStorage` for data and IndexedDB for photos (local-first cache); Geolocation API for "nearby".
 - Mobile-first layout with safe-area support for iPhone, and a web app manifest.
 
@@ -49,7 +57,9 @@ I built it because I loved the original simplicity of list-based place apps like
 
 - **Local-first with optional cloud sync.** The app reads and writes local data and syncs in the background, so it is fast and works offline. Sync pulls everything, merges by an `updated` timestamp (last write wins) and pushes only what changed, with deletions sent as tombstones. Photos are versioned and stored in a private bucket.
 - **Security in the database, not the client.** The Supabase publishable key ships with the app by design; every table and the photos bucket are locked down with Row Level Security so each user can only reach their own rows and files ([`supabase/schema.sql`](supabase/schema.sql)).
-- **Static hosting.** No server code: the app is served by GitHub Pages and talks to Supabase directly.
+- **Static hosting.** No server code: the app is plain static files (GitHub Pages or Vercel) and talks to Supabase directly. The only build step, for Vercel, copies the files and writes the Supabase URL and public key from environment variables; it refuses to run with a secret key.
+- **Shared lists live in the cloud, personal places do not have to.** Your own places stay local-first and private. Shared lists are cloud data that every member reads: only members can see a list, joining needs the invite code, and the database (not the app) signs each shared place with its author and decides who may remove it. The policies were tested against Postgres with several users trying to read, join, edit and remove what they should not.
+- **Reminders through the calendar.** A web app cannot notify you when it is closed (not on iPhone at all), so dated places and plans become calendar events with an alarm, which the phone does show.
 - **OpenStreetMap instead of the Google Maps APIs.** It avoids API keys and billing for a personal tool, while every place still links to Google Maps for reviews, opening hours and directions.
 - **Autofill from a Google Maps link.** Full links carry coordinates (`!3d…!4d…`, `@lat,lng`); share-sheet short links do not, so the app uses the place name that comes with them and searches near you. OSM tags (`amenity=cafe`, `shop=second_hand`, `tourism=viewpoint`…) are mapped to categories, and only empty fields are filled.
 - **Polite use of free services.** Nominatim requests are kept to one per second, as its usage policy asks.
@@ -62,10 +72,12 @@ index.html            App shell
 css/styles.css        Styles (light and dark themes)
 js/app.js             App logic: data model, map, views, forms, search, sync, backup
 js/config.js          Supabase project URL and publishable key (empty = local-only)
-supabase/schema.sql   Tables, Row Level Security policies and photo storage
+supabase/schema.sql   Tables, Row Level Security policies, shared lists and photo storage
 sw.js                 Service worker (offline use)
-manifest.webmanifest  Web app manifest (with share target)
-assets/               App icons
+manifest.webmanifest  Web app manifest (share target and home-screen shortcuts)
+assets/               App icons and world.json (country outlines for the travel map)
+scripts/build.mjs     Build for Vercel: copies the app to dist/ and writes js/config.js from the environment
+vercel.json           Vercel settings: build command, output folder and security headers
 ```
 
 ## Running it
@@ -76,14 +88,30 @@ Open `index.html` in a browser, or serve the folder with any static server:
 python3 -m http.server 8000
 ```
 
-Geolocation requires HTTPS or `localhost`. The live version is hosted on GitHub Pages.
+Geolocation requires HTTPS or `localhost`.
 
-## Cloud setup
+## Deploying on Vercel with Supabase
 
-1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in its SQL editor.
-2. Enable the Google provider in Authentication, with an OAuth client from Google Cloud whose redirect URI is `https://<project>.supabase.co/auth/v1/callback`.
-3. Add the app's URL to Authentication → URL Configuration (Site URL and Redirect URLs).
-4. Put the project URL and publishable key in [`js/config.js`](js/config.js).
+**1. Supabase (database and sign-in)**
+
+1. Create a project at [supabase.com](https://supabase.com/).
+2. In **SQL Editor**, paste and run [`supabase/schema.sql`](supabase/schema.sql). Run it again after updating the app: it only adds what is missing and never deletes data.
+3. In **Authentication → Sign In / Providers**, enable **Google** with an OAuth client from [Google Cloud](https://console.cloud.google.com/apis/credentials) (type “Web application”) whose authorised redirect URI is `https://<project>.supabase.co/auth/v1/callback`.
+4. In **Project Settings → API Keys**, copy the project URL and the **publishable** (or legacy **anon**) key. Never use the secret or `service_role` key in the app.
+
+**2. Vercel (hosting)**
+
+1. In [Vercel](https://vercel.com/new), import this GitHub repository. [`vercel.json`](vercel.json) already sets the build command and the output folder: leave “Framework Preset” as **Other**.
+2. In **Settings → Environment Variables**, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` with the values above (Vercel's Supabase integration names, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, also work).
+3. Deploy. Without the variables the app still deploys, in local-only mode.
+
+**3. Connect them**
+
+In Supabase, **Authentication → URL Configuration**: set **Site URL** to your Vercel address (e.g. `https://mis-sitios.vercel.app`) and add it to **Redirect URLs** as `https://mis-sitios.vercel.app/**`. To sign in on preview deployments too, also add `https://*-<your-vercel-team>.vercel.app/**`.
+
+To check the build locally: `SUPABASE_URL=… SUPABASE_ANON_KEY=… node scripts/build.mjs` and serve the `dist/` folder.
+
+The app also runs on GitHub Pages or any static host without the build: put the URL and key in [`js/config.js`](js/config.js).
 
 ## License and disclaimer
 
@@ -103,5 +131,6 @@ other use, [open an issue](https://github.com/victoriacarbonell/my-places/issues
 
 Not affiliated with, endorsed by or sponsored by Google or Hypelist. "Google Maps" is a
 trademark of Google LLC, used here only to describe what the app links to. Map data
-© OpenStreetMap contributors; basemap by OpenFreeMap and OpenMapTiles. Leaflet,
+© OpenStreetMap contributors; basemap by OpenFreeMap and OpenMapTiles. Country outlines
+from Natural Earth (public domain), prepared by world-atlas (© Mike Bostock, ISC licence). Leaflet,
 MapLibre GL, Photon and Nominatim are subject to their own licenses and terms of use.

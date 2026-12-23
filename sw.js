@@ -10,7 +10,7 @@
  * - Map tiles: kept in their own cache, capped, so areas you have seen still show offline.
  * - Data services (Supabase, Nominatim, Photon) always go to the network: they are never cached.
  */
-const V = 'v1';
+const V = 'v2';
 const APP = 'app-' + V, LIBS = 'libs-' + V, TILES = 'tiles-' + V, MAX_TILES = 800;
 const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/config.js', 'manifest.webmanifest', 'assets/icon-180.png', 'assets/icon-512.png'];
 const LIB_HOSTS = ['cdnjs.cloudflare.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
