@@ -320,3 +320,10 @@ label.btn{cursor:pointer}
 .lg.dot{width:9px;height:9px;border-radius:50%;background:var(--ink)}
 #sheet .clist.wl{grid-template-columns:1fr}
 .clist.wl .e{background:none;font-size:22px}
+/* Sign-in: Google or username and password */
+.orline{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--mut);font-size:14px}
+.orline::before,.orline::after{content:"";flex:1;height:1px;background:var(--line)}
+#lg-form{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.pwrow{display:flex;gap:8px}.pwrow input{flex:1;min-width:0}.pwrow .btn{flex:none}
+.tagbox input{flex-basis:90px}
+.tagbox .btn.sm{flex:none;min-height:36px;padding:6px 12px;font-size:14px;background:var(--bg);border-radius:999px}

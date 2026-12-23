@@ -734,7 +734,8 @@ function openForm(keep){
       <div class="tog" id="f-price">${['–',...PRICES].map((t,i)=>`<button type="button" data-pr="${i}" class="${(p.price||0)===i?'on':''}" aria-label="${i?t:T('Sin precio','No price')}">${t}</button>`).join('')}</div>
 
       <label for="f-tag">${T('Etiquetas','Tags')}</label>
-      <div class="tagbox">${tagsOf(p).map((t,i)=>`<span class="chip on">${esc(t)}<button type="button" data-rt="${i}" aria-label="${T('Quitar','Remove')} ${esc(t)}">×</button></span>`).join('')}<input id="f-tag" list="f-taglist" placeholder="${tagsOf(p).length?T('Otra…','Another…'):T('Escribe una y pulsa Intro','Type one and press Enter')}" autocomplete="off" enterkeyhint="done" maxlength="30"></div>
+      <div class="tagbox">${tagsOf(p).map((t,i)=>`<span class="chip on">${esc(t)}<button type="button" data-rt="${i}" aria-label="${T('Quitar','Remove')} ${esc(t)}">×</button></span>`).join('')}<input id="f-tag" list="f-taglist" placeholder="${tagsOf(p).length?T('Otra nueva…','Another new one…'):T('Escribe una nueva…','Type a new one…')}" autocomplete="off" enterkeyhint="done" maxlength="30"><button type="button" class="btn sm" id="f-tagadd">${T('＋ Añadir','＋ Add')}</button></div>
+      <p class="hint" style="margin:4px 0 0">${T('Crea las que quieras: escríbela y pulsa «Añadir» o Intro. También puedes tocar una de abajo.','Make any you like: type it and tap “Add” or Enter. You can also tap one below.')}</p>
       <datalist id="f-taglist">${allTags().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
       ${(sug=>sug.length?`<div class="chips sugg">${sug.map(t=>`<button type="button" class="chip" data-at="${esc(t)}">＋ ${esc(t)}</button>`).join('')}</div>`:'')([...allTags(),...DEF_TAGS].filter((t,i,a)=>!hasTag(p,t)&&a.findIndex(x=>sameTag(x,t))===i).slice(0,10))}
 
@@ -788,6 +789,7 @@ function openForm(keep){
   ti.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTag(ti.value)}else if(e.key==='Backspace'&&!ti.value&&tagsOf(draft).length){draft.tags=tagsOf(draft).slice(0,-1);addTag('')}});
   // A comma ends a tag (phone keyboards do not always report it as a key), and so does picking a suggestion.
   ti.addEventListener('input',e=>{if(ti.value.includes(','))addTag(ti.value.replace(/,/g,''));else if(e.inputType==='insertReplacementText'||e.inputType===undefined&&allTags().some(t=>t===ti.value))addTag(ti.value)});
+  $('#f-tagadd').onclick=()=>{if(!ti.value.trim()){ti.focus();toast(T('Escribe primero el nombre de la etiqueta','Type the name of the tag first'));return}addTag(ti.value)};
   s.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{draft.tags=tagsOf(draft).filter((_,i)=>i!==+b.dataset.rt);openForm(true)});
   s.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{takeTag(draft,b.dataset.at);openForm(true)});
   $('#f-dated').onchange=e=>{$('#f-dates').hidden=!e.target.checked;if(!e.target.checked){draft.starts=draft.ends='';$('#f-starts').value=$('#f-ends').value=''}};
@@ -945,6 +947,77 @@ async function signIn(){
   const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
   if(error)toast(T('No se ha podido iniciar sesión','Could not sign in'));
 }
+/* Sign-in with a username and a password, next to Google (as in Mis loterías). There is no
+ * email: the username becomes a made-up address on a reserved domain that never receives mail,
+ * so Supabase can tell taken usernames apart and slow down guessing. In Supabase, the Email
+ * provider must be on and "Confirm email" off. Without email a forgotten password cannot be
+ * reset: the account is lost (the places stay on the phone). A username account and a Google
+ * account are two different accounts, even for the same person.
+ */
+const USER_DOMAIN='usuarios.mis-sitios.example';  // .example is reserved: it never receives mail
+const MIN_PASS=8;
+// While the Google app is in "Testing", Google only lets in the accounts added as test users.
+// Set to false once the app is published in Google Cloud, to hide the notice.
+const GOOGLE_TESTING=true;
+const normUser=t=>{const n=String(t??'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'.');
+  return /^[a-z0-9][a-z0-9._-]{2,29}$/.test(n)?n:null};
+const userEmail=u=>u+'@'+USER_DOMAIN;
+// The username of an account made here, or '' for a Google account.
+const userOf=u=>{const e=(u&&u.email)||'';return e.endsWith('@'+USER_DOMAIN)?e.slice(0,-USER_DOMAIN.length-1):''};
+function loginHTML(){
+  const up=U.lgMode==='up';
+  return `<div id="lg-box"><button class="btn main" id="lg-google" style="width:100%">${T('Continuar con Google','Continue with Google')}</button>
+    ${GOOGLE_TESTING?`<p class="hint" style="margin:6px 0 0">${T('Con Google solo pueden entrar las cuentas que haya autorizado quien gestiona la app. Si no te deja, pídeselo o crea una cuenta con usuario y contraseña.','With Google, only the accounts allowed by whoever runs the app can sign in. If it does not let you in, ask them, or create an account with a username and password.')}</p>`:''}
+    <p class="orline"><span>${T('o con usuario y contraseña','or with a username and password')}</span></p>
+    <div class="tog"><button type="button" data-lg="in" class="${up?'':'on'}" aria-pressed="${!up}">${T('Entrar','Sign in')}</button><button type="button" data-lg="up" class="${up?'on':''}" aria-pressed="${up}">${T('Crear cuenta','Create account')}</button></div>
+    <form id="lg-form" autocomplete="on">
+      <input id="lg-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="${T('Usuario','Username')}" aria-label="${T('Usuario','Username')}">
+      ${up?`<input id="lg-name" autocomplete="name" maxlength="60" placeholder="${T('Tu nombre (lo verán en las listas compartidas)','Your name (shown in shared lists)')}" aria-label="${T('Tu nombre','Your name')}">`:''}
+      <div class="pwrow"><input id="lg-pass" name="password" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="${T('Contraseña','Password')}" aria-label="${T('Contraseña','Password')}"><button type="button" class="btn" id="lg-show" aria-pressed="false">${T('Ver','Show')}</button></div>
+      ${up?`<p class="hint" style="margin:6px 0 0">${T(`Al menos ${MIN_PASS} caracteres. Usuario: letras, números, punto, guion o guion bajo.`,`At least ${MIN_PASS} characters. Username: letters, numbers, dot, dash or underscore.`)}</p>
+      <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="lg-ack"> ${T('La he apuntado: si la olvido, no se puede recuperar (no hay correo).','I have written it down: if I forget it, it cannot be recovered (there is no email).')}</label></div>`:''}
+      <button class="btn wide" id="lg-go" type="submit">${up?T('Crear cuenta','Create account'):T('Entrar','Sign in')}</button>
+    </form>
+    <p class="hint">${T('Con Google y con usuario son cuentas distintas: entra siempre de la misma forma para ver tus sitios.','Google and a username are separate accounts: always sign in the same way to see your places.')}</p></div>`;
+}
+// root: the sheet holding loginHTML(); redraw: draws that sheet again (switching tabs or once signed in).
+function wireLogin(root,redraw){
+  const q=id=>root.querySelector('#'+id);
+  q('lg-google').onclick=signIn;
+  root.querySelectorAll('[data-lg]').forEach(b=>b.onclick=()=>{if(U.lgMode===b.dataset.lg)return;U.lgMode=b.dataset.lg;saveUI();const u=q('lg-user').value;redraw();const n=root.querySelector('#lg-user');if(n)n.value=u});
+  // Safari on iPhone may refuse to change the type of a password field after offering a strong
+  // password, so the field is swapped for a new one with the same value.
+  q('lg-show').onclick=()=>{const old=q('lg-pass'),show=old.type==='password',n=old.cloneNode();n.type=show?'text':'password';n.value=old.value;old.replaceWith(n);
+    q('lg-show').textContent=show?T('Ocultar','Hide'):T('Ver','Show');q('lg-show').setAttribute('aria-pressed',show)};
+  q('lg-form').onsubmit=async e=>{e.preventDefault();
+    const up=U.lgMode==='up',user=normUser(q('lg-user').value),pass=q('lg-pass').value,go=q('lg-go');
+    const no=(m,f)=>{toast(m,4500);if(f){const x=q(f);if(x)x.focus()}};
+    if(!user)return no(T('El usuario debe tener de 3 a 30 letras o números (también vale punto, guion o guion bajo).','The username must have 3 to 30 letters or numbers (dot, dash and underscore are fine too).'),'lg-user');
+    if(pass.length<MIN_PASS)return no(T(`La contraseña debe tener al menos ${MIN_PASS} caracteres.`,`The password must have at least ${MIN_PASS} characters.`),'lg-pass');
+    if(up&&!q('lg-ack').checked)return no(T('Marca que la has apuntado: si la olvidas, no se puede recuperar.','Tick that you have written it down: if you forget it, it cannot be recovered.'));
+    go.disabled=true;go.textContent=up?T('Creando…','Creating…'):T('Entrando…','Signing in…');
+    const name=up?q('lg-name').value.trim().slice(0,60):'';
+    let r;try{r=up?await sb.auth.signUp({email:userEmail(user),password:pass,options:{data:{full_name:name||user}}})
+      :await sb.auth.signInWithPassword({email:userEmail(user),password:pass})}catch(err){r={error:{message:String(err)}}}
+    const er=r.error,code=er&&(er.code||''),msg=er&&(er.message||'');
+    if(!er&&r.data&&r.data.session){U.lgMode='in';saveUI();toast(up?T('Cuenta creada','Account created'):T('Sesión iniciada','Signed in'));redraw();return}
+    go.disabled=false;go.textContent=up?T('Crear cuenta','Create account'):T('Entrar','Sign in');
+    if(!er)return no(T('La cuenta se ha creado, pero Supabase pide confirmar el correo. Desactiva «Confirm email» en Supabase (Authentication → Sign In / Providers → Email).','The account was created, but Supabase asks to confirm the email. Turn off “Confirm email” in Supabase (Authentication → Sign In / Providers → Email).'));
+    if(code==='user_already_exists'||code==='email_exists'||/already registered/i.test(msg))return no(T('Ese usuario ya existe. Elige otro, o entra si es tuyo.','That username is taken. Choose another, or sign in if it is yours.'),'lg-user');
+    if(code==='invalid_credentials'||/invalid login/i.test(msg))return no(T('Usuario o contraseña incorrectos.','Wrong username or password.'),'lg-pass');
+    if(code==='email_not_confirmed')return no(T('Supabase pide confirmar el correo: desactiva «Confirm email» en Supabase.','Supabase asks to confirm the email: turn off “Confirm email” in Supabase.'));
+    if(code==='weak_password')return no(T('Esa contraseña es demasiado fácil. Prueba con una más larga.','That password is too easy. Try a longer one.'),'lg-pass');
+    if(code==='email_provider_disabled'||code==='signup_disabled')return no(T('El acceso con usuario no está activado en Supabase (proveedor Email).','Username sign-in is not turned on in Supabase (Email provider).'));
+    if(er.status===429||code==='over_request_rate_limit')return no(T('Demasiados intentos seguidos. Espera un poco y vuelve a probar.','Too many attempts in a row. Wait a little and try again.'));
+    no(T('No se ha podido. ¿Tienes conexión?','That did not work. Are you online?')+(msg?' ('+msg.slice(0,80)+')':''));
+  };
+}
+// Sign-in on its own sheet (from shared lists or an invite); then(): what to show once signed in.
+function openLogin(then){
+  const draw=()=>{if(session){then?then():closeSheet();return}
+    openSheet(`<h2>${T('Iniciar sesión','Sign in')}</h2><p class="sub">${T('Tus sitios personales siguen siendo solo tuyos.','Your own places stay yours only.')}</p>${loginHTML()}`,true);wireLogin($('#sheet'),draw)};
+  draw();
+}
 async function signOut(){
   try{await sb.auth.signOut()}catch(e){}
   session=null;D=fresh();D.sync=SYNC0();PH.clear();await photoDB.clear().catch(()=>{});
@@ -956,13 +1029,13 @@ const ago=t=>{if(!t)return T('todavía no','not yet');const m=Math.round((Date.n
 function accountHTML(){
   if(!sb)return `<p class="hint" style="margin:0">${T('La sincronización en la nube no está configurada en esta copia de la app.','Cloud sync is not set up in this copy of the app.')}</p>`;
   if(!session)return `<p class="hint" style="margin:0 0 8px">${T('Inicia sesión para guardar tus sitios en la nube: no se pierden si borras el navegador y los tienes en todos tus dispositivos.','Sign in to keep your places in the cloud: they are not lost if you clear the browser, and you have them on all your devices.')}</p>
-    <button class="btn main" id="s-login" style="width:100%">${T('Continuar con Google','Continue with Google')}</button>`;
-  const u=session.user,name=u.user_metadata?.full_name||u.email;
-  return `<div class="acct"><b>${esc(name)}</b><small>${esc(u.email||'')}</small><small>${T('Sincronizado','Synced')} ${esc(ago(D.sync.last))}</small></div>
+    ${loginHTML()}`;
+  const u=session.user,un=userOf(u),name=u.user_metadata?.full_name||un||u.email;
+  return `<div class="acct"><b>${esc(name)}</b><small>${un?esc(T('Usuario: ','Username: ')+un):esc(u.email||'')}</small><small>${T('Sincronizado','Synced')} ${esc(ago(D.sync.last))}</small></div>
     <div class="row"><button class="btn" id="s-sync">${T('Sincronizar ahora','Sync now')}</button><button class="btn danger" id="s-logout">${T('Cerrar sesión','Sign out')}</button></div>`;
 }
 function wireAccount(s){
-  const li=s.querySelector('#s-login');if(li)li.onclick=signIn;
+  if(s.querySelector('#lg-box'))wireLogin(s,()=>openSettings());
   const sy=s.querySelector('#s-sync');if(sy)sy.onclick=async()=>{sy.textContent=T('Sincronizando…','Syncing…');await sync();openSettings()};
   const lo=s.querySelector('#s-logout');if(lo)lo.onclick=()=>{if(armed!=='out'){armed='out';lo.textContent=T('¿Seguro? Toca otra vez','Sure? Tap again');toast(T('Se borrarán los datos de este dispositivo; siguen en tu cuenta','The data on this device will be removed; it stays in your account'),4000);return}signOut()};
 }
@@ -1638,8 +1711,8 @@ function openShared(fresh){
   const head=planTabs('shared')+`<div id="sl-home"><h2>${T('Listas compartidas','Shared lists')}</h2>`;
   if(!sb){openSheet(head+`<p class="sub">${T('Listas en las que tus amigos y tú añadís sitios y los veis todos en el mapa.','Lists where you and your friends add places and see them all on the map.')}</p><p class="hint">${T('Necesitan la nube, y esta copia de la app no la tiene configurada.','They need the cloud, and this copy of the app does not have it set up.')}</p></div>`);wireTabs();return}
   if(!session){openSheet(head+`<p class="sub">${T('Crea una lista con tus amigos: cada uno añade sus sitios y todos los veis en el mapa.','Make a list with your friends: each of you adds places and you all see them on the map.')}</p>
-    <p class="hint">${T('Para usarlas, inicia sesión. Tus sitios personales siguen siendo solo tuyos.','Sign in to use them. Your own places stay yours only.')}</p><button class="btn main wide" id="sl-login">${T('Continuar con Google','Continue with Google')}</button></div>`);
-    wireTabs();$('#sl-login').onclick=signIn;return}
+    <p class="hint">${T('Para usarlas, inicia sesión. Tus sitios personales siguen siendo solo tuyos.','Sign in to use them. Your own places stay yours only.')}</p><button class="btn main wide" id="sl-login">${T('Iniciar sesión','Sign in')}</button></div>`);
+    wireTabs();$('#sl-login').onclick=()=>openLogin(()=>openShared());return}
   const ls=SL.owner===meId()?SL.lists.slice().sort((a,b)=>a.name.localeCompare(b.name,LANG)):[];
   openSheet(head+`<p class="sub">${T('Tus amigos y tú añadís sitios a la misma lista. Solo la ve quien tenga el enlace de invitación.','You and your friends add places to the same list. Only people with the invite link can see it.')}</p>
     ${ls.length?`<ul class="plist">${ls.map(l=>{const a=slPlaces(l.id),m=slMembers(l.id);return `<li><button data-sl="${esc(l.id)}"><span><b>${esc(l.emoji||'👯')} ${esc(l.name)}</b><small>${nPlaces(a.length)} · ${m.length} ${m.length===1?T('persona','person'):T('personas','people')}${isOwner(l)?'':' · '+T('de ','by ')+esc((m.find(x=>x.user_id===l.owner)||{}).name||'')}</small></span><span class="pe">${a.slice(0,5).map(p=>esc(p.emoji||'📍')).join('')}</span></button></li>`}).join('')}</ul>`
@@ -1767,9 +1840,9 @@ async function openJoin(){
   if(onSheet('jn-sheet'))return;
   openSheet(`<div id="jn-sheet" class="locsheet"><div class="locic">👯</div><h2>${T('Te han invitado a una lista compartida','You have been invited to a shared list')}</h2>
     <p class="sub">${session?T('Al unirte verás sus sitios y podrás añadir los tuyos. Los demás verán tu nombre.','When you join you will see its places and can add yours. The others will see your name.'):T('Inicia sesión para unirte. Tus sitios personales siguen siendo solo tuyos.','Sign in to join. Your own places stay yours only.')}</p>
-    <div class="row" style="margin-top:16px"><button class="btn" id="jn-no">${T('Ahora no','Not now')}</button><button class="btn main" id="jn-yes">${session?T('Unirme','Join'):T('Continuar con Google','Continue with Google')}</button></div></div>`);
+    <div class="row" style="margin-top:16px"><button class="btn" id="jn-no">${T('Ahora no','Not now')}</button><button class="btn main" id="jn-yes">${session?T('Unirme','Join'):T('Iniciar sesión','Sign in')}</button></div></div>`);
   $('#jn-no').onclick=()=>{delete U.joinCode;saveUI();closeSheet()};
-  $('#jn-yes').onclick=async()=>{if(!session){signIn();return}
+  $('#jn-yes').onclick=async()=>{if(!session){openLogin(openJoin);return}
     joining=true;$('#jn-yes').disabled=true;
     try{const {data,error}=await sb.rpc('join_shared_list',{p_code:code,p_name:myName()});if(error)throw error;
       delete U.joinCode;saveUI();await refreshShared();openSList(data);toast(T('Ya estás en la lista','You are in the list'))}

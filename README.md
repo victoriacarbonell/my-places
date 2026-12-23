@@ -38,7 +38,7 @@ I built it because I loved the original simplicity of list-based place apps like
 - **Spanish and English**: follows the device language, or choose it in the settings. Your own data (types, notes) is never translated.
 - **Light, dark or automatic theme**, and three map styles: soft colour (default), grey and full colour.
 - **Place card** with 1–5 star rating (also a filter and a “favourites” option when picking a place), "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
-- **Cloud sync with Google sign-in** (optional): places, categories, plans and photos are saved to Supabase and synced across devices; each user only sees their own data. Without an account the app works fully offline on the device.
+- **Cloud sync with Google, or a username and password** (optional): places, categories, plans and photos are saved to Supabase and synced across devices; each user only sees their own data. Without an account the app works fully offline on the device.
 - **JSON backup**: export and import, as an extra safety copy.
 - **Installable** on iOS/Android home screens as a web app.
 
@@ -96,8 +96,9 @@ Geolocation requires HTTPS or `localhost`.
 
 1. Create a project at [supabase.com](https://supabase.com/).
 2. In **SQL Editor**, paste and run [`supabase/schema.sql`](supabase/schema.sql). Run it again after updating the app: it only adds what is missing and never deletes data.
-3. In **Authentication → Sign In / Providers**, enable **Google** with an OAuth client from [Google Cloud](https://console.cloud.google.com/apis/credentials) (type “Web application”) whose authorised redirect URI is exactly `https://<project>.supabase.co/auth/v1/callback` (otherwise Google answers `redirect_uri_mismatch`). While the Google app is in “Testing”, only the accounts added under **Audience → Test users** can sign in.
-4. In **Project Settings → API Keys**, copy the project URL and the **publishable** (or legacy **anon**) key. Never use the secret or `service_role` key in the app.
+3. In **Authentication → Sign In / Providers**, enable **Google** with an OAuth client from [Google Cloud](https://console.cloud.google.com/apis/credentials) (type “Web application”) whose authorised redirect URI is exactly `https://<project>.supabase.co/auth/v1/callback` (otherwise Google answers `redirect_uri_mismatch`). While the Google app is in “Testing”, only the accounts added under **Audience → Test users** can sign in; the sign-in screen says so. Once the Google app is published, set `GOOGLE_TESTING` to `false` in `js/app.js` to hide that notice.
+4. For sign-in with a username and password: in **Authentication → Sign In / Providers → Email**, keep **Email** on and turn **Confirm email** off. There is no email: the username becomes an address on a reserved domain (`usuarios.mis-sitios.example`) that never receives mail, so no email is sent and a forgotten password cannot be reset. A username account and a Google account are separate accounts.
+5. In **Project Settings → API Keys**, copy the project URL and the **publishable** (or legacy **anon**) key. Never use the secret or `service_role` key in the app.
 
 **2. Vercel (hosting)**
 
