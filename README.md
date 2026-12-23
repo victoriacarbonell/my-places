@@ -47,7 +47,9 @@ I built it because I loved the original simplicity of list-based place apps like
 - Vanilla JavaScript (ES2020), HTML and CSS: no framework, and no build step needed (Vercel uses a small one only to write the configuration).
 - [Leaflet](https://leafletjs.com/) with a [MapLibre GL](https://maplibre.org/) vector basemap: [OpenFreeMap](https://openfreemap.org/) styles (Positron recoloured at runtime, or Liberty), with OpenStreetMap raster tiles as a fallback.
 - Geodata from OpenStreetMap: [Photon](https://photon.komoot.io/) for place search and [Nominatim](https://nominatim.org/) for addresses, websites and categories.
-- [Supabase](https://supabase.com/) for sign-in (Google), Postgres and file storage, with Row Level Security.
+- [Supabase](https://supabase.com/) for sign-in (Google, or a username and password), Postgres and file storage, with Row Level Security.
+- [emoji-picker-element](https://github.com/nolanlawson/emoji-picker-element) for choosing emojis; [Inter](https://rsms.me/inter/) and [Outfit](https://github.com/Outfitio/Outfit-Fonts) fonts, via [Fontsource](https://fontsource.org/).
+- All libraries and fonts are served from the app itself (`vendor/`), not from CDNs.
 - Country outlines from [Natural Earth](https://www.naturalearthdata.com/) (1:110m, public domain), via [world-atlas](https://github.com/topojson/world-atlas); country names from the browser (`Intl.DisplayNames`).
 - Calendar files in iCalendar format (`.ics`), generated on the device.
 - `localStorage` for data and IndexedDB for photos (local-first cache); Geolocation API for "nearby".
@@ -63,7 +65,9 @@ I built it because I loved the original simplicity of list-based place apps like
 - **OpenStreetMap instead of the Google Maps APIs.** It avoids API keys and billing for a personal tool, while every place still links to Google Maps for reviews, opening hours and directions.
 - **Autofill from a Google Maps link.** Full links carry coordinates (`!3d…!4d…`, `@lat,lng`); share-sheet short links do not, so the app uses the place name that comes with them and searches near you. OSM tags (`amenity=cafe`, `shop=second_hand`, `tourism=viewpoint`…) are mapped to categories, and only empty fields are filled.
 - **Polite use of free services.** Nominatim requests are kept to one per second, as its usage policy asks.
-- **Safe rendering.** All user-entered and fetched text is escaped before being inserted into the DOM.
+- **Safe rendering.** All user-entered and fetched text is escaped before being inserted into the DOM, links only open `http(s)` addresses, and colours from outside (imported copies, shared links and lists) must be hex colours.
+- **No code from other servers.** Leaflet, MapLibre, supabase-js, the emoji picker and the fonts are copied into `vendor/` by [`scripts/vendor.mjs`](scripts/vendor.mjs), which checks each npm package against a pinned SHA-512 hash. A compromised CDN cannot run code in the app, and the fonts no longer go through Google.
+- **Content Security Policy.** [`vercel.json`](vercel.json) only lets the browser run scripts from the app itself (no inline scripts), and talk to Supabase, the map tiles, Photon and Nominatim. If someone manages to slip HTML into the page, the browser still refuses to run it or send data elsewhere. It also forbids showing the app inside another site (against clickjacking) and forces HTTPS.
 
 ## Project structure
 
@@ -71,12 +75,15 @@ I built it because I loved the original simplicity of list-based place apps like
 index.html            App shell
 css/styles.css        Styles (light and dark themes)
 js/app.js             App logic: data model, map, views, forms, search, sync, backup
+js/theme.js           Applies the saved theme before the page is drawn
 js/config.js          Supabase settings: empty in the repository (local-only); written by the build on Vercel
 supabase/schema.sql   Tables, Row Level Security policies, shared lists and photo storage
 sw.js                 Service worker (offline use)
 manifest.webmanifest  Web app manifest (share target and home-screen shortcuts)
 assets/               App icons and world.json (country outlines for the travel map)
+vendor/               Third-party libraries and fonts, each with its licence (written by scripts/vendor.mjs)
 scripts/build.mjs     Build for Vercel: copies the app to dist/ and writes js/config.js from the environment
+scripts/vendor.mjs    Copies the libraries into vendor/ from npm, checking pinned hashes
 vercel.json           Vercel settings: build command, output folder and security headers
 ```
 
@@ -131,5 +138,9 @@ other use, [open an issue](https://github.com/victoriacarbonell/my-places/issues
 Not affiliated with, endorsed by or sponsored by Google or Hypelist. "Google Maps" is a
 trademark of Google LLC, used here only to describe what the app links to. Map data
 © OpenStreetMap contributors; basemap by OpenFreeMap and OpenMapTiles. Country outlines
-from Natural Earth (public domain), prepared by world-atlas (© Mike Bostock, ISC licence). Leaflet,
-MapLibre GL, Photon and Nominatim are subject to their own licenses and terms of use.
+from Natural Earth (public domain), prepared by world-atlas (© Mike Bostock, ISC licence). The
+libraries and fonts in `vendor/` keep their own licences, included next to each one: Leaflet
+(BSD-2-Clause), MapLibre GL (BSD-3-Clause), maplibre-gl-leaflet (ISC), supabase-js (MIT),
+emoji-picker-element and its data (Apache-2.0), Inter and Outfit (SIL Open Font License 1.1). The
+PolyForm licence above covers only this project's own code. Photon and Nominatim are subject to
+their own terms of use.

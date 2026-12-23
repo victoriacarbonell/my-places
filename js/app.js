@@ -118,8 +118,8 @@ const EMOJIS=['📍','⭐','❤️','✨','🛍️','👗','🧥','👟','💍',
 const firstChar=s=>{s=(s||'').trim();if(!s)return '';try{return [...new Intl.Segmenter().segment(s)][0].segment}catch(e){return [...s][0]}};
 // Full emoji picker (all emojis, Spanish search and categories), loaded on first use.
 // The short list above is the fallback when the picker cannot load (e.g. offline).
-const EPK='https://cdn.jsdelivr.net/npm/emoji-picker-element@1.29.1/';
-const EDATA=`https://cdn.jsdelivr.net/npm/emoji-picker-element-data@1.8.0/${EN?'en':'es'}/cldr/data.json`;
+const EPK=new URL('vendor/emoji-picker/',location.href).href;  // copied into the app by scripts/vendor.mjs
+const EDATA=EPK+`data/${EN?'en':'es'}.json`;
 let pickerLib=null;
 async function newPicker(){
   pickerLib=pickerLib||Promise.all([import(EPK+'picker.js'),import(EPK+'i18n/'+LANG+'.js')]);
@@ -144,7 +144,10 @@ function wireEmoji(root,onPick){
   g.querySelector('.eg').onclick=e=>{const x=e.target.closest('[data-e]');if(x)pick(x.dataset.e)};
   const inp=g.querySelector('.efb input');inp.onchange=()=>{pick(firstChar(inp.value));inp.value=''};
 }
-const nextColor=()=>PALETTE.find(p=>!D.cats.some(c=>c.color.toLowerCase()===p))||PALETTE[D.cats.length%PALETTE.length];
+// A colour goes into a style attribute, so only a hex colour is let through: anything else in
+// data from outside (an imported copy, a shared link or list) could load things from other servers.
+const col=c=>/^#[0-9a-f]{3,8}$/i.test(c||'')?c:'#94a3b8';
+const nextColor=()=>PALETTE.find(p=>!D.cats.some(c=>String(c.color||'').toLowerCase()===p))||PALETTE[D.cats.length%PALETTE.length];
 const okUrl=u=>/^https?:\/\//i.test(u||'')?u:(u?'https://'+u:'');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -182,7 +185,7 @@ const coverURL=p=>{const k=pics(p)[0];return k?PH.get(k):null};
 // Drops photos no place refers to any more (after a delete here or on another device).
 function gcPhotos(){const live=new Set(D.places.flatMap(p=>p.photos||[]));for(const k of [...PH.keys()])if(!live.has(k))setPhoto(k,null)}
 const MAX_PICS=20;
-const hero=(c,photo,cls='')=>photo?`<div class="hero ${cls}"><img src="${esc(photo)}" alt=""></div>`:`<div class="hero art ${cls}" style="--c:${esc(c.color)}"><span>${esc(emo(c))}</span></div>`;
+const hero=(c,photo,cls='')=>photo?`<div class="hero ${cls}"><img src="${esc(photo)}" alt=""></div>`:`<div class="hero art ${cls}" style="--c:${col(c.color)}"><span>${esc(emo(c))}</span></div>`;
 function dist(a,b){const r=x=>x*Math.PI/180,R=6371,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 const dd=p=>me&&p.lat!=null?dist(me,p):Infinity;
 const fmtD=k=>k<1?Math.round(k*1000)+' m':(k<10?k.toFixed(1):Math.round(k)).toString().replace('.',',')+' km';
@@ -327,10 +330,10 @@ function renderMap(){
   layer.clearLayers();
   const inPlan=!!(U.plan&&plan(U.plan)),sh=inShared(),a=onMap();
   if(sh)a.forEach(sp=>{if(sp.lat==null)return;
-    L.marker([sp.lat,sp.lng],{title:sp.name,icon:L.divIcon({className:'',html:`<div class="pin" style="--c:${esc(sp.color||'#94a3b8')}"><span>${esc(sp.emoji||'📍')}</span></div>`,iconSize:[36,40],iconAnchor:[18,40]})}).on('click',()=>openSPlace(U.slist,sp.id)).addTo(layer)});
+    L.marker([sp.lat,sp.lng],{title:sp.name,icon:L.divIcon({className:'',html:`<div class="pin" style="--c:${col(sp.color)}"><span>${esc(sp.emoji||'📍')}</span></div>`,iconSize:[36,40],iconAnchor:[18,40]})}).on('click',()=>openSPlace(U.slist,sp.id)).addTo(layer)});
   else a.forEach((p,i)=>{
     if(p.lat==null)return;const c=cat(p.cat);
-    L.marker([p.lat,p.lng],{title:p.name,icon:L.divIcon({className:'',html:`<div class="pin${p.status==='been'?' been':''}${inPlan?' num':''}" style="--c:${esc(c.color)}"><span>${inPlan?i+1:esc(emo(c))}</span></div>`,iconSize:[36,40],iconAnchor:[18,40]})}).on('click',()=>openDetail(p.id)).addTo(layer);
+    L.marker([p.lat,p.lng],{title:p.name,icon:L.divIcon({className:'',html:`<div class="pin${p.status==='been'?' been':''}${inPlan?' num':''}" style="--c:${col(c.color)}"><span>${inPlan?i+1:esc(emo(c))}</span></div>`,iconSize:[36,40],iconAnchor:[18,40]})}).on('click',()=>openDetail(p.id)).addTo(layer);
   });
   if(inPlan){const pts=a.filter(p=>p.lat!=null).map(p=>[p.lat,p.lng]);if(pts.length>1)L.polyline(pts,{color:'#E84C88',weight:3,opacity:.8,dashArray:'6 8'}).addTo(layer)}
   const chip=$('#planChip');if(chip){chip.hidden=!inPlan&&!sh;if(inPlan||sh)chip.innerHTML=`${inPlan?'🗓️':'👯'} <span>${esc(inPlan?plan(U.plan).name:slist(U.slist).name)}</span> <b aria-hidden="true">×</b>`}
@@ -359,7 +362,7 @@ function endPick(){picking=false;$('#pickBar').hidden=true}
 function catListHTML(){
   const n=id=>D.places.filter(p=>id==='all'||p.cat===id).length;
   return [{id:'all',name:T('Todos los tipos','All types'),emoji:'✨',color:'#888'},...D.cats].map(c=>{const k=n(c.id);
-    return `<li><button data-cat="${esc(c.id)}" class="${catOn(c.id)?'on':''}${k||c.id==='all'?'':' zero'}" aria-pressed="${catOn(c.id)}" style="--c:${esc(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`}).join('');
+    return `<li><button data-cat="${esc(c.id)}" class="${catOn(c.id)?'on':''}${k||c.id==='all'?'':' zero'}" aria-pressed="${catOn(c.id)}" style="--c:${col(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`}).join('');
 }
 // "Todos los tipos" clears the selection; any other type is toggled, so several can be combined.
 const catOn=id=>id==='all'?!U.cats.length:U.cats.includes(id);
@@ -434,7 +437,7 @@ function renderZoneSel(){
   if(U.zone!=='all'){const i=U.zone.indexOf(':');if(!z[U.zone.slice(0,i)]?.has(U.zone.slice(i+1)))U.zone='all'}
   $('#zoneSel').innerHTML=`<option value="all">${T('Todas las zonas','All areas')}</option>`+ZONES.map(([k,t])=>z[k].size?`<optgroup label="${t}">${[...z[k]].sort((a,b)=>a.localeCompare(b,'es')).map(v=>{const val=k+':'+v;return `<option value="${esc(val)}"${U.zone===val?' selected':''}>${esc(v)}</option>`}).join('')}</optgroup>`:'').join('');
 }
-const card=p=>{const c=cat(p.cat),d=dd(p),where=p.city||p.region||p.country;return `<li><button class="card" data-id="${esc(p.id)}">${coverURL(p)?`<img class="thumb" src="${esc(coverURL(p))}" alt="">`:`<span class="emo" style="--c:${esc(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${p.price?' · '+priceTxt(p.price):''}${where?' · '+esc(where):''}${d<Infinity?' · '+fmtD(d):''}${(o=>o?` · <span class="oh ${o.open?'on':''}">${o.open?T('Abierto','Open'):T('Cerrado','Closed')}</span>`:'')(openState(p))}</small>${evHTML(p)}${p.notes?`<em>${esc(p.notes)}</em>`:''}${tagsOf(p).length?`<span class="ctags">${tagsOf(p).slice(0,4).map(t=>`<i>${esc(t)}</i>`).join('')}</span>`:''}</span><span class="rt">${starsHTML(p.rating)}<span class="st ${p.status==='been'?'been':''}">${p.status==='been'?T('Ya fui','Been'):T('Pendiente','To visit')}</span></span></button></li>`};
+const card=p=>{const c=cat(p.cat),d=dd(p),where=p.city||p.region||p.country;return `<li><button class="card" data-id="${esc(p.id)}">${coverURL(p)?`<img class="thumb" src="${esc(coverURL(p))}" alt="">`:`<span class="emo" style="--c:${col(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${p.price?' · '+priceTxt(p.price):''}${where?' · '+esc(where):''}${d<Infinity?' · '+fmtD(d):''}${(o=>o?` · <span class="oh ${o.open?'on':''}">${o.open?T('Abierto','Open'):T('Cerrado','Closed')}</span>`:'')(openState(p))}</small>${evHTML(p)}${p.notes?`<em>${esc(p.notes)}</em>`:''}${tagsOf(p).length?`<span class="ctags">${tagsOf(p).slice(0,4).map(t=>`<i>${esc(t)}</i>`).join('')}</span>`:''}</span><span class="rt">${starsHTML(p.rating)}<span class="st ${p.status==='been'?'been':''}">${p.status==='been'?T('Ya fui','Been'):T('Pendiente','To visit')}</span></span></button></li>`};
 function renderList(){
   const a=filtered();
   $('#count').textContent=nPlaces(a.length);
@@ -491,7 +494,7 @@ function openDetail(id){
   const web=okUrl(p.web),src=okUrl(p.source),dir=p.lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`:'';
   openSheet(`
     ${pics(p).length>1?`<div class="hero gal">${pics(p).map(k=>`<img src="${esc(PH.get(k))}" alt="" loading="lazy">`).join('')}</div><p class="galn">${pics(p).length} ${T('fotos · desliza para verlas','photos · swipe to see them')}</p>`:hero(c,coverURL(p))}
-    <span class="badge" style="--c:${esc(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
+    <span class="badge" style="--c:${col(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
     <h2>${esc(p.name)}</h2>
     <p class="sub">${esc([p.address,p.city,p.country].filter(Boolean).join(' · ')||T('Sin dirección','No address'))}${d<Infinity?T(' · a ',' · ')+fmtD(d)+T('',' away'):''}</p>
     ${evHTML(p,true)}
@@ -872,7 +875,7 @@ const placeFromRow=r=>{const p={id:r.id,created:+r.created||0,updated:+r.updated
 const rowC=(c,i)=>({user_id:session.user.id,id:c.id,name:c.name||'',color:c.color||'#94a3b8',emoji:c.emoji||'📍',position:i,updated:c.updated||0,deleted:false});
 const rowL=l=>({user_id:session.user.id,id:l.id,name:l.name||'',date:l.date||'',items:l.items||[],updated:l.updated||0,deleted:false});
 const planFromRow=r=>({id:r.id,name:r.name||'',date:r.date||'',items:Array.isArray(r.items)?r.items.filter(x=>typeof x==='string'):[],updated:+r.updated||0});
-const catFromRow=r=>({id:r.id,name:r.name,color:r.color,emoji:r.emoji||'📍',pos:r.position,updated:+r.updated||0});
+const catFromRow=r=>({id:r.id,name:r.name,color:col(r.color),emoji:r.emoji||'📍',pos:r.position,updated:+r.updated||0});
 const photoPath=id=>`${session.user.id}/${id}.jpg`;
 const blobToDataURL=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
 
@@ -1055,7 +1058,7 @@ function openSettings(){
     <h3>${T('Cuenta','Account')}</h3>
     ${accountHTML()}
     <h3>${T('Tipos de sitio (tus listas)','Place types (your lists)')}</h3>
-    <div>${D.cats.map((c,i)=>`<div class="mng erow"><button class="ebtn" data-ci="${i}" data-v="${esc(emo(c))}" aria-label="${T('Cambiar emoji','Change emoji')}">${esc(emo(c))}</button><input type="color" data-cc="${i}" value="${esc(c.color)}" aria-label="Color"><input data-cn="${i}" value="${esc(c.name)}" aria-label="${T('Nombre del tipo','Type name')}"><button class="x" data-dc="${i}" aria-label="${T('Borrar tipo','Delete type')}">×</button></div>`).join('')}</div>
+    <div>${D.cats.map((c,i)=>`<div class="mng erow"><button class="ebtn" data-ci="${i}" data-v="${esc(emo(c))}" aria-label="${T('Cambiar emoji','Change emoji')}">${esc(emo(c))}</button><input type="color" data-cc="${i}" value="${col(c.color)}" aria-label="Color"><input data-cn="${i}" value="${esc(c.name)}" aria-label="${T('Nombre del tipo','Type name')}"><button class="x" data-dc="${i}" aria-label="${T('Borrar tipo','Delete type')}">×</button></div>`).join('')}</div>
     <div class="row erow"><button class="ebtn" id="s-newe" data-v="📍" aria-label="${T('Elegir emoji','Choose emoji')}">📍</button><input id="s-newc" placeholder="${T('Nuevo tipo (ej. Floristerías)','New type (e.g. Florists)')}"><button class="btn" id="s-addc" style="flex:none">${T('Añadir','Add')}</button></div>
     ${emojiGrid()}
     <h3>${T('Importar tus listas de Google Maps','Import your Google Maps lists')}</h3>
@@ -1102,7 +1105,7 @@ $('#impFile').onchange=async e=>{
       if(!Array.isArray(p.photos))p.photos=okPh(p.id)?[p.id]:[];
       p.photos=p.photos.filter(k=>typeof k==='string'&&(okPh(k)||PH.has(k)));delete p.photoV;
       ids.has(p.id)?D.places[ids.get(p.id)]=p:D.places.push(p)});
-    (j.cats||[]).forEach(c=>{if(c&&c.id&&!D.cats.some(x=>x.id===c.id))D.cats.push(c)});
+    (Array.isArray(j.cats)?j.cats:[]).forEach(c=>{if(c&&typeof c.id==='string'&&!D.cats.some(x=>x.id===c.id))D.cats.push({...c,name:String(c.name||'').slice(0,60),emoji:String(c.emoji||'📍').slice(0,16),color:col(c.color)})});
     const used=new Set(D.places.flatMap(p=>p.photos));
     for(const k of Object.keys(ph))if(okPh(k)&&used.has(k))await setPhoto(k,ph[k]);
     save();renderAll();fitAll();closeSheet();toast(T('Importados ','Imported ')+nPlaces(j.places.length));backfill();
@@ -1229,7 +1232,7 @@ $('#gmFile').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.l
 
 /* ---------- Statistics ---------- */
 // Horizontal bars: label, bar (length = value / max) and the value as text. Colour only marks identity.
-const hbars=(rows,max)=>`<ul class="hb">${rows.map(r=>`<li title="${esc(r.label)}: ${r.v}"><span class="hl">${r.pre?esc(r.pre)+' ':''}${esc(r.label)}</span><span class="ht"><i style="width:${Math.max(2,r.v/max*100)}%;--c:${esc(r.c||'var(--acc)')}"></i></span><b>${r.v}</b></li>`).join('')}</ul>`;
+const hbars=(rows,max)=>`<ul class="hb">${rows.map(r=>`<li title="${esc(r.label)}: ${r.v}"><span class="hl">${r.pre?esc(r.pre)+' ':''}${esc(r.label)}</span><span class="ht"><i style="width:${Math.max(2,r.v/max*100)}%;--c:${r.c?col(r.c):'var(--acc)'}"></i></span><b>${r.v}</b></li>`).join('')}</ul>`;
 function openStats(){
   const P=D.places,been=P.filter(p=>p.status==='been'),want=P.length-been.length,photos=P.reduce((t,p)=>t+(p.photos||[]).length,0);
   const rated=P.filter(p=>p.rating),avg=rated.length?(rated.reduce((t,p)=>t+p.rating,0)/rated.length).toFixed(1).replace('.',EN?'.':','):'–';
@@ -1289,7 +1292,7 @@ function openPlan(id,keep){
   openSheet(`<button class="back" id="pl-back">‹ ${T('Planes','Plans')}</button>
     <input class="ptitle" id="pl-name" value="${esc(l.name)}" aria-label="${T('Nombre del plan','Plan name')}">
     <div class="row" style="margin-top:4px;align-items:center"><label for="pl-date" style="margin:0;flex:none">${T('Fecha','Date')}</label><input id="pl-date" type="date" value="${esc(l.date)}"></div>
-    ${a.length?`<ol class="pitems">${a.map((p,i)=>{const prev=a[i-1],c=cat(p.cat);return `<li><span class="num" style="--c:${esc(c.color)}">${i+1}</span>
+    ${a.length?`<ol class="pitems">${a.map((p,i)=>{const prev=a[i-1],c=cat(p.cat);return `<li><span class="num" style="--c:${col(c.color)}">${i+1}</span>
       <button class="pit" data-open="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(emo(c))} ${esc(c.name)}${prev&&prev.lat!=null&&p.lat!=null?' · '+T('a ','')+fmtD(dist(prev,p))+T(' del anterior',' from the previous one'):''}</small></button>
       <span class="pmv"><button data-up="${i}" aria-label="${T('Subir','Move up')}"${i?'':' disabled'}>↑</button><button data-down="${i}" aria-label="${T('Bajar','Move down')}"${i<a.length-1?'':' disabled'}>↓</button><button data-rm="${i}" aria-label="${T('Quitar del plan','Remove from plan')}">×</button></span></li>`}).join('')}</ol>`
       :`<p class="hint">${T('Este plan está vacío. Abre un sitio y toca «Añadir a un plan».','This plan is empty. Open a place and tap “Add to a plan”.')}</p>`}
@@ -1550,7 +1553,7 @@ function pickOne(){
   const c=cat(p.cat),d=dd(p),o=openState(p),dir=p.lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`:'';
   openSheet(`<p class="pkhead">🎲 ${T('Hoy toca…','Today it is…')}</p>
     ${hero(c,coverURL(p))}
-    <span class="badge" style="--c:${esc(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
+    <span class="badge" style="--c:${col(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
     <h2>${esc(p.name)}</h2>
     <p class="sub">${[p.city,d<Infinity?T('a ','')+fmtD(d)+T('',' away'):'',priceTxt(p.price)].filter(Boolean).map(esc).join(' · ')}${o?` · <span class="oh ${o.open?'on':''}">${esc(o.text)}</span>`:''}</p>
     ${evHTML(p,true)}
@@ -1728,7 +1731,7 @@ function openShared(fresh){
   if(!fresh)refreshShared().then(()=>{if(onSheet('sl-home'))openShared(true)}).catch(()=>{if(onSheet('sl-home')){if(!ls.length)openShared(true);toast(T('Sin conexión: te enseño la última copia guardada','Offline: showing the last saved copy'))}});
 }
 const spCard=sp=>{const d=me&&sp.lat!=null?dist(me,sp):Infinity,mine=D.places.some(x=>sameName(x.name,sp.name)&&(x.lat==null||sp.lat==null||dist(x,sp)<.3));
-  return `<li><button class="card" data-sp="${esc(sp.id)}"><span class="emo" style="--c:${esc(sp.color||'#94a3b8')}">${esc(sp.emoji||'📍')}</span><span class="ct"><b>${esc(sp.name)}</b><small>${esc([sp.cat_name,priceTxt(sp.price),sp.city].filter(Boolean).join(' · '))}${d<Infinity?' · '+fmtD(d):''}</small><em>${T('Lo añadió ','Added by ')}${esc(sp.by_name||T('alguien','someone'))}</em></span>${mine?`<span class="rt"><span class="st been">${T('Lo tienes','Saved')}</span></span>`:''}</button></li>`};
+  return `<li><button class="card" data-sp="${esc(sp.id)}"><span class="emo" style="--c:${col(sp.color)}">${esc(sp.emoji||'📍')}</span><span class="ct"><b>${esc(sp.name)}</b><small>${esc([sp.cat_name,priceTxt(sp.price),sp.city].filter(Boolean).join(' · '))}${d<Infinity?' · '+fmtD(d):''}</small><em>${T('Lo añadió ','Added by ')}${esc(sp.by_name||T('alguien','someone'))}</em></span>${mine?`<span class="rt"><span class="st been">${T('Lo tienes','Saved')}</span></span>`:''}</button></li>`};
 function openSList(id,keep){
   const l=slist(id);if(!l){openShared();return}
   const a=slPlaces(id),m=slMembers(id),own=isOwner(l);
@@ -1812,7 +1815,7 @@ function openSPlace(lid,spid){
   const dir=sp.lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${sp.lat},${sp.lng}`:'',web=okUrl(sp.web),tg=Array.isArray(sp.tags)?sp.tags.filter(t=>typeof t==='string'):[];
   openSheet(`<button class="back" id="ss-back">‹ ${esc(l.name)}</button>
     ${hero({color:sp.color||'#94a3b8',emoji:sp.emoji||'📍'},null)}
-    <span class="badge" style="--c:${esc(sp.color||'#94a3b8')}">${esc(sp.emoji||'📍')} ${esc(sp.cat_name||'')}</span>
+    <span class="badge" style="--c:${col(sp.color)}">${esc(sp.emoji||'📍')} ${esc(sp.cat_name||'')}</span>
     <h2>${esc(sp.name)}</h2>
     <p class="sub">${esc([sp.address,sp.city,sp.country].filter(Boolean).join(' · ')||T('Sin dirección','No address'))}</p>
     ${sp.price||tg.length?`<div class="chips dtags">${sp.price?`<span class="chip pr">${priceTxt(sp.price)}</span>`:''}${tg.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>`:''}

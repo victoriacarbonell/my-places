@@ -6,22 +6,25 @@
  * - Opening the app and its code (HTML, CSS, JS, config, manifest): network first, so a deploy
  *   is picked up on the first visit and the page never runs with code from the previous
  *   version; the cache is the fallback when offline or when the network takes over 4 s.
- * - Images, the world map data and libraries: served from the cache at once and refreshed in
- *   the background (stale-while-revalidate): they rarely change.
+ *   The libraries are part of the app (vendor/), so they follow the same rule.
+ * - Images, fonts and data files (world map, emoji names): served from the cache at once and
+ *   refreshed in the background (stale-while-revalidate): they rarely change.
  * - Map tiles: kept in their own cache, capped, so areas you have seen still show offline.
  * - Data services (Supabase, Nominatim, Photon) always go to the network: they are never cached.
  */
 const V = 'v2';
-const APP = 'app-' + V, LIBS = 'libs-' + V, TILES = 'tiles-' + V, MAX_TILES = 800;
-const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/config.js', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png'];
-const LIB_HOSTS = ['cdnjs.cloudflare.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const APP = 'app-' + V, TILES = 'tiles-' + V, MAX_TILES = 800;
+const SHELL = ['./', 'index.html', 'css/styles.css', 'js/theme.js', 'js/app.js', 'js/config.js', 'manifest.webmanifest',
+  'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/maplibre/maplibre-gl.js',
+  'vendor/maplibre/leaflet-maplibre-gl.js', 'vendor/supabase/supabase.js', 'vendor/fonts/fonts.css',
+  'assets/icon-32.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => ![APP, LIBS, TILES].includes(k)).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => ![APP, TILES].includes(k)).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -66,7 +69,6 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin === location.origin) { e.respondWith(CODE.test(url.pathname) ? netFirst(req) : swr(req, APP)); return; }
-  if (LIB_HOSTS.includes(url.hostname)) { e.respondWith(swr(req, LIBS)); return; }
   if (url.hostname === 'tiles.openfreemap.org') { e.respondWith(swr(req, TILES, MAX_TILES)); return; }
   // Everything else (Supabase, Nominatim, Photon, OSM tiles…) goes straight to the network.
 });
