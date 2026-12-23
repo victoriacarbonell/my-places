@@ -67,7 +67,7 @@ I built it because I loved the original simplicity of list-based place apps like
 - **Polite use of free services.** Nominatim requests are kept to one per second, as its usage policy asks.
 - **Safe rendering.** All user-entered and fetched text is escaped before being inserted into the DOM, links only open `http(s)` addresses, and colours from outside (imported copies, shared links and lists) must be hex colours.
 - **No code from other servers.** Leaflet, MapLibre, supabase-js, the emoji picker and the fonts are copied into `vendor/` by [`scripts/vendor.mjs`](scripts/vendor.mjs), which checks each npm package against a pinned SHA-512 hash. A compromised CDN cannot run code in the app, and the fonts no longer go through Google.
-- **Content Security Policy.** [`vercel.json`](vercel.json) only lets the browser run scripts from the app itself (no inline scripts), and talk to Supabase, the map tiles, Photon and Nominatim. If someone manages to slip HTML into the page, the browser still refuses to run it or send data elsewhere. It also forbids showing the app inside another site (against clickjacking) and forces HTTPS.
+- **Content Security Policy.** [`vercel.json`](vercel.json) only lets the browser run scripts from the app itself (no inline scripts) and, for the CAPTCHA, Cloudflare Turnstile; and talk to Supabase, the map tiles, Photon and Nominatim. If someone manages to slip HTML into the page, the browser still refuses to run it or send data elsewhere. It also forbids showing the app inside another site (against clickjacking) and forces HTTPS.
 
 ## Project structure
 
@@ -116,6 +116,14 @@ Geolocation requires HTTPS or `localhost`.
 **3. Connect them**
 
 In Supabase, **Authentication → URL Configuration**: set **Site URL** to your Vercel address (e.g. `https://mis-sitios.vercel.app`) and add it to **Redirect URLs** as `https://mis-sitios.vercel.app/**`. To sign in on preview deployments too, also add `https://*-<your-vercel-team>.vercel.app/**`.
+
+**4. CAPTCHA against bots (optional)**
+
+Supabase can require a [Cloudflare Turnstile](https://www.cloudflare.com/application-services/products/turnstile/) check for username sign-up and sign-in (Google sign-in does not use it). Do it in this order, or nobody can sign in with a username in between:
+
+1. In Cloudflare, **Turnstile → Add widget**: add your Vercel domain (and `localhost` to test), mode **Managed**. Copy the **site key** and the **secret key**.
+2. In Vercel, add the environment variable `TURNSTILE_SITE_KEY` with the site key (it is public) and redeploy.
+3. Only then, in Supabase, **Authentication → Attack Protection**: turn on **CAPTCHA protection**, provider **Turnstile**, and paste the **secret key**.
 
 To check the build locally: `SUPABASE_URL=… SUPABASE_ANON_KEY=… node scripts/build.mjs` and serve the `dist/` folder.
 

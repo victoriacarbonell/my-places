@@ -327,3 +327,4 @@ label.btn{cursor:pointer}
 .pwrow{display:flex;gap:8px}.pwrow input{flex:1;min-width:0}.pwrow .btn{flex:none}
 .tagbox input{flex-basis:90px}
 .tagbox .btn.sm{flex:none;min-height:36px;padding:6px 12px;font-size:14px;background:var(--bg);border-radius:999px}
+.cap{min-height:65px;display:flex;justify-content:center}

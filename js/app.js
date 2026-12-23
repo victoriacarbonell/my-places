@@ -979,12 +979,32 @@ function loginHTML(){
       <div class="pwrow"><input id="lg-pass" name="password" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="${T('Contraseña','Password')}" aria-label="${T('Contraseña','Password')}"><button type="button" class="btn" id="lg-show" aria-pressed="false">${T('Ver','Show')}</button></div>
       ${up?`<p class="hint" style="margin:6px 0 0">${T(`Al menos ${MIN_PASS} caracteres. Usuario: letras, números, punto, guion o guion bajo.`,`At least ${MIN_PASS} characters. Username: letters, numbers, dot, dash or underscore.`)}</p>
       <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="lg-ack"> ${T('La he apuntado: si la olvido, no se puede recuperar (no hay correo).','I have written it down: if I forget it, it cannot be recovered (there is no email).')}</label></div>`:''}
+      ${CAPTCHA?'<div id="lg-cap" class="cap"></div>':''}
       <button class="btn wide" id="lg-go" type="submit">${up?T('Crear cuenta','Create account'):T('Entrar','Sign in')}</button>
     </form>
     <p class="hint">${T('Con Google y con usuario son cuentas distintas: entra siempre de la misma forma para ver tus sitios.','Google and a username are separate accounts: always sign in the same way to see your places.')}</p></div>`;
 }
 // root: the sheet holding loginHTML(); redraw: draws that sheet again (switching tabs or once signed in).
+/* CAPTCHA (Cloudflare Turnstile) for username sign-up and sign-in, against bots creating accounts.
+ * Only when the build sets a site key (TURNSTILE_SITE_KEY); Supabase checks each token with the
+ * secret key set in its dashboard. Google sign-in does not need it. The script is loaded only when
+ * the sign-in form is shown. A token works once: the widget is reset after every attempt.
+ */
+const CAPTCHA=typeof CFG.turnstileSiteKey==='string'&&/^[\w-]{10,100}$/.test(CFG.turnstileSiteKey)?CFG.turnstileSiteKey:'';
+let capLib=null,capId=null,capToken='';
+const loadCaptcha=()=>capLib=capLib||new Promise((ok,ko)=>{if(window.turnstile)return ok(window.turnstile);
+  const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.async=true;
+  sc.onload=()=>window.turnstile?ok(window.turnstile):ko(new Error('turnstile'));sc.onerror=()=>{capLib=null;ko(new Error('turnstile'))};document.head.append(sc)});
+function showCaptcha(box){
+  capToken='';capId=null;if(!CAPTCHA||!box)return;
+  loadCaptcha().then(ts=>{if(!box.isConnected)return;
+    capId=ts.render(box,{sitekey:CAPTCHA,language:LANG,theme:document.documentElement.dataset.theme||'auto',size:'flexible',
+      callback:t=>{capToken=t},'expired-callback':()=>{capToken=''},'error-callback':()=>{capToken='';return false}});
+  }).catch(()=>{box.innerHTML=`<p class="hint" style="margin:0">${T('No se ha podido cargar la comprobación anti-robots. Revisa la conexión y vuelve a abrir esta pantalla.','The anti-bot check could not load. Check your connection and open this screen again.')}</p>`});
+}
+const resetCaptcha=()=>{capToken='';if(capId!=null&&window.turnstile)try{window.turnstile.reset(capId)}catch(e){}};
 function wireLogin(root,redraw){
+  showCaptcha(root.querySelector('#lg-cap'));
   const q=id=>root.querySelector('#'+id);
   q('lg-google').onclick=signIn;
   root.querySelectorAll('[data-lg]').forEach(b=>b.onclick=()=>{if(U.lgMode===b.dataset.lg)return;U.lgMode=b.dataset.lg;saveUI();const u=q('lg-user').value;redraw();const n=root.querySelector('#lg-user');if(n)n.value=u});
@@ -998,10 +1018,12 @@ function wireLogin(root,redraw){
     if(!user)return no(T('El usuario debe tener de 3 a 30 letras o números (también vale punto, guion o guion bajo).','The username must have 3 to 30 letters or numbers (dot, dash and underscore are fine too).'),'lg-user');
     if(pass.length<MIN_PASS)return no(T(`La contraseña debe tener al menos ${MIN_PASS} caracteres.`,`The password must have at least ${MIN_PASS} characters.`),'lg-pass');
     if(up&&!q('lg-ack').checked)return no(T('Marca que la has apuntado: si la olvidas, no se puede recuperar.','Tick that you have written it down: if you forget it, it cannot be recovered.'));
+    if(CAPTCHA&&!capToken)return no(T('Espera a que se compruebe que no eres un robot (el recuadro de arriba) y vuelve a pulsar.','Wait for the check that you are not a robot (the box above) and tap again.'));
     go.disabled=true;go.textContent=up?T('Creando…','Creating…'):T('Entrando…','Signing in…');
-    const name=up?q('lg-name').value.trim().slice(0,60):'';
-    let r;try{r=up?await sb.auth.signUp({email:userEmail(user),password:pass,options:{data:{full_name:name||user}}})
-      :await sb.auth.signInWithPassword({email:userEmail(user),password:pass})}catch(err){r={error:{message:String(err)}}}
+    const name=up?q('lg-name').value.trim().slice(0,60):'',cap=CAPTCHA?{captchaToken:capToken}:{};
+    let r;try{r=up?await sb.auth.signUp({email:userEmail(user),password:pass,options:{data:{full_name:name||user},...cap}})
+      :await sb.auth.signInWithPassword({email:userEmail(user),password:pass,options:cap})}catch(err){r={error:{message:String(err)}}}
+    resetCaptcha();
     const er=r.error,code=er&&(er.code||''),msg=er&&(er.message||'');
     if(!er&&r.data&&r.data.session){U.lgMode='in';saveUI();toast(up?T('Cuenta creada','Account created'):T('Sesión iniciada','Signed in'));redraw();return}
     go.disabled=false;go.textContent=up?T('Crear cuenta','Create account'):T('Entrar','Sign in');
@@ -1011,6 +1033,7 @@ function wireLogin(root,redraw){
     if(code==='email_not_confirmed')return no(T('Supabase pide confirmar el correo: desactiva «Confirm email» en Supabase.','Supabase asks to confirm the email: turn off “Confirm email” in Supabase.'));
     if(code==='weak_password')return no(T('Esa contraseña es demasiado fácil. Prueba con una más larga.','That password is too easy. Try a longer one.'),'lg-pass');
     if(code==='email_provider_disabled'||code==='signup_disabled')return no(T('El acceso con usuario no está activado en Supabase (proveedor Email).','Username sign-in is not turned on in Supabase (Email provider).'));
+    if(code==='captcha_failed'||/captcha/i.test(msg))return no(CAPTCHA?T('La comprobación anti-robots ha fallado o ha caducado. Espera a que se vuelva a hacer y prueba otra vez.','The anti-bot check failed or expired. Wait for it to run again and try once more.'):T('Supabase pide un captcha, pero esta app no tiene configurado Turnstile (TURNSTILE_SITE_KEY).','Supabase asks for a CAPTCHA, but this app has no Turnstile set up (TURNSTILE_SITE_KEY).'));
     if(er.status===429||code==='over_request_rate_limit')return no(T('Demasiados intentos seguidos. Espera un poco y vuelve a probar.','Too many attempts in a row. Wait a little and try again.'));
     no(T('No se ha podido. ¿Tienes conexión?','That did not work. Are you online?')+(msg?' ('+msg.slice(0,80)+')':''));
   };
