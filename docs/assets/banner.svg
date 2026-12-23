@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-labelledby="title">
+  <title id="title">My Places: save the places people recommend to you and find them on a map. Installable web app that works offline, with shared lists.</title>
+  <style>
+    @keyframes drop { 0% { transform: translateY(-260px); opacity: 0; } 8% { opacity: 1; } 16% { transform: translateY(0); } 20% { transform: translateY(-16px); } 24%, 86% { transform: translateY(0); opacity: 1; } 94%, 100% { transform: translateY(0); opacity: 0; } }
+    @keyframes ring { 0%, 22% { transform: scale(.2); opacity: 0; } 26% { opacity: .7; } 50%, 100% { transform: scale(1.8); opacity: 0; } }
+    @keyframes route { 0%, 24% { stroke-dashoffset: 620; } 62%, 86% { stroke-dashoffset: 0; opacity: 1; } 94%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    @keyframes card { 0%, 58% { transform: translateY(14px); opacity: 0; } 66%, 86% { transform: translateY(0); opacity: 1; } 94%, 100% { transform: translateY(0); opacity: 0; } }
+    @keyframes twinkle { 0%, 100% { opacity: .2; } 50% { opacity: .9; } }
+    @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-64px); } }
+    .pin { transform-box: fill-box; transform-origin: bottom center; animation: drop 9s cubic-bezier(.3,.7,.4,1) infinite; }
+    .ring { transform-box: fill-box; transform-origin: center; animation: ring 9s ease-out infinite; }
+    .route { stroke-dasharray: 3 16; animation: route 9s ease-in-out infinite; }
+    .route-line { stroke-dasharray: 620; animation: route 9s ease-in-out infinite; }
+    .card { animation: card 9s ease-out infinite; }
+    .star { animation: twinkle 3.2s ease-in-out infinite; }
+    .streets { animation: drift 18s linear infinite alternate; }
+    @media (prefers-reduced-motion: reduce) {
+      .pin, .ring, .route, .route-line, .card, .star, .streets { animation: none; }
+      .ring { display: none; }
+      .route-line { stroke-dashoffset: 0; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2A2440"/><stop offset=".6" stop-color="#1D1A2E"/><stop offset="1" stop-color="#141220"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".55" r=".45">
+      <stop offset="0" stop-color="#E84C88" stop-opacity=".28"/><stop offset="1" stop-color="#E84C88" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7AA8"/><stop offset="1" stop-color="#E84C88"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1D1A2E"/><stop offset=".42" stop-color="#1D1A2E" stop-opacity=".97"/><stop offset=".6" stop-color="#1D1A2E" stop-opacity="0"/>
+    </linearGradient>
+    <path id="pinShape" d="M0-56C-17-56-30-43-30-27-30-6 0 20 0 20S30-6 30-27C30-43 17-56 0-56Z"/>
+    <clipPath id="frame"><rect width="1280" height="360" rx="28"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="360" fill="url(#bg)"/>
+
+    <!-- Streets and a river -->
+    <g class="streets" fill="none" stroke-linecap="round">
+      <g stroke="#3B3456" stroke-width="5">
+        <path d="M560 70C700 92 820 40 1360 86"/><path d="M520 250C700 214 860 300 1360 236"/>
+        <path d="M700-20C680 120 760 240 720 400"/><path d="M930-20C960 140 890 250 930 400"/><path d="M1150-20C1120 120 1190 260 1160 400"/>
+      </g>
+      <g stroke="#2F2A47" stroke-width="3">
+        <path d="M540 160C760 150 900 182 1360 150"/><path d="M820-20C800 120 840 260 810 400"/><path d="M1040-20C1060 130 1020 260 1050 400"/>
+        <path d="M600 320C780 300 980 340 1360 310"/>
+      </g>
+      <path d="M560 400C640 300 760 330 860 250S1080 160 1360 200" stroke="#29405E" stroke-width="16" stroke-opacity=".55"/>
+    </g>
+    <rect width="1280" height="360" fill="url(#glow)"/>
+    <rect width="1280" height="360" fill="url(#fade)"/>
+
+    <!-- Stars -->
+    <g fill="#fff">
+      <circle class="star" cx="610" cy="40" r="2"/><circle class="star" cx="1220" cy="56" r="2.4" style="animation-delay:-1s"/>
+      <circle class="star" cx="1010" cy="30" r="1.8" style="animation-delay:-2s"/><circle class="star" cx="1250" cy="300" r="2" style="animation-delay:-.5s"/>
+    </g>
+
+    <!-- Route between the pins -->
+    <path class="route-line" d="M760 236C820 200 860 170 930 160S1050 150 1110 214" fill="none" stroke="#E84C88" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+    <path class="route" d="M760 236C820 200 860 170 930 160S1050 150 1110 214" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/>
+
+    <!-- Pins: teal café, pink restaurant, yellow shop -->
+    <g transform="translate(760 236)">
+      <ellipse class="ring" cx="0" cy="20" rx="26" ry="8" fill="none" stroke="#6FD3C1" stroke-width="3" style="animation-delay:.2s"/>
+      <g class="pin" style="animation-delay:.2s"><use href="#pinShape" fill="#6FD3C1"/><circle cx="0" cy="-27" r="14" fill="#1D1A2E"/><text x="0" y="-21" text-anchor="middle" font-size="16">☕</text></g>
+    </g>
+    <g transform="translate(930 160) scale(1.25)">
+      <ellipse class="ring" cx="0" cy="20" rx="26" ry="8" fill="none" stroke="#FF7AA8" stroke-width="3" style="animation-delay:.9s"/>
+      <g class="pin" style="animation-delay:.9s"><use href="#pinShape" fill="url(#pink)"/><circle cx="0" cy="-27" r="15" fill="#fff"/><text x="0" y="-21" text-anchor="middle" font-size="16">🍝</text></g>
+    </g>
+    <g transform="translate(1110 214)">
+      <ellipse class="ring" cx="0" cy="20" rx="26" ry="8" fill="none" stroke="#FFB400" stroke-width="3" style="animation-delay:1.6s"/>
+      <g class="pin" style="animation-delay:1.6s"><use href="#pinShape" fill="#FFB400"/><circle cx="0" cy="-27" r="14" fill="#1D1A2E"/><text x="0" y="-21" text-anchor="middle" font-size="16">🛍️</text></g>
+    </g>
+
+    <!-- Place card -->
+    <g transform="translate(992 36)"><g class="card">
+      <rect x="4" y="8" width="252" height="76" rx="16" fill="#000" opacity=".25"/>
+      <rect width="252" height="76" rx="16" fill="#fff"/>
+      <rect x="12" y="12" width="52" height="52" rx="12" fill="#FDE2EC"/>
+      <text x="38" y="47" text-anchor="middle" font-size="26">🍝</text>
+      <text x="76" y="33" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#141414">Trattoria Nonna</text>
+      <text x="76" y="56" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#6b6b70"><tspan fill="#FFB400">★★★★★</tspan> · €€ · Lucía</text>
+    </g></g>
+
+    <!-- Text -->
+    <text x="72" y="96" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="4" fill="#FF7AA8">SAVE IT · MAP IT · GO</text>
+    <text x="70" y="170" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="700" fill="#fff">My Places</text>
+    <text x="70" y="230" font-family="Georgia, 'Times New Roman', serif" font-size="36" font-weight="700" fill="#fff" fill-opacity=".92">every place I'm told to try 📍</text>
+    <text x="72" y="282" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#fff" fill-opacity=".86">Paste a Google Maps link, see it on the map, go.</text>
+    <text x="72" y="314" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#fff" fill-opacity=".6">Installable PWA · works offline · shared lists · Supabase sync</text>
+  </g>
+</svg>

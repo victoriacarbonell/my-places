@@ -1,46 +1,88 @@
-# Mis sitios
+<h1 align="center">
+  <img src="docs/assets/banner.svg" alt="My Places: save the places people recommend to you and find them on a map" width="100%">
+</h1>
 
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Strict-F472B6" alt="License: PolyForm Strict 1.0.0"></a>
+<p align="center">
+  <a href="https://my-places.vercel.app"><img src="https://img.shields.io/badge/live%20demo-Vercel-000000" alt="Live demo on Vercel"></a>
+  <img src="https://img.shields.io/badge/PWA-offline-E84C88" alt="Installable PWA that works offline">
+  <img src="https://img.shields.io/badge/vanilla%20JS-no%20framework-F7DF1E" alt="Vanilla JavaScript, no framework">
+  <img src="https://img.shields.io/badge/Supabase-RLS-3ECF8E" alt="Supabase with Row Level Security">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Strict-F472B6" alt="License: PolyForm Strict 1.0.0"></a>
+</p>
 
-A lightweight personal app to save recommended places (vintage shops, restaurants, bars, cafés, workshops…) in lists and explore them on a map or as a list.
+A mobile-first web app to save the places people recommend to me (restaurants, vintage shops, bars, cafés, exhibitions…) and find them again on a map when I am out.
 
-I built it because I loved the original simplicity of list-based place apps like Hypelist and wanted a focused version for my own use: save a place in seconds, see what I have nearby, and jump to Google Maps when I want to go.
+Recommendations come from everywhere: a friend's message, a reel, a Google Maps link, a market that is only on this month. I wanted one place to drop them in seconds and, later, answer "what was that café Lucía told me about?" or "what do I have near here?". I loved the original simplicity of list apps like Hypelist, so this is my own focused version, with the things I missed: who recommended each place, what to order, a random "where shall we go today?", shared lists with friends and a map of everywhere I have been.
 
-> The interface is available in Spanish and English.
+**Live demo: [my-places.vercel.app](https://my-places.vercel.app)** (open it on your phone and add it to the home screen). It works without an account; signing in syncs your places across devices.
+
+> The interface is in Spanish and English (it follows the device language). The code, comments and docs are in English.
+
+| Your places | Place card | “Where shall we go today?” | Chosen for you | Filters |
+|---|---|---|---|---|
+| ![List of places with price, distance, tags and whether they are open](docs/screenshots/list.png) | ![Place card with rating, visit diary, who recommended it and what to order](docs/screenshots/place.png) | ![Random picker options: places to visit or favourites, type, distance, price and tags](docs/screenshots/picker.png) | ![The place the picker chose, with directions](docs/screenshots/picker-result.png) | ![Filters by type, tags, price and rating](docs/screenshots/filters.png) |
+
+| Travel map | Stats | Plans and shared lists | New place | Dark theme | Sign-in |
+|---|---|---|---|---|---|
+| ![World map of the countries and cities visited](docs/screenshots/travel-map.png) | ![Stats: places, visits per month and favourite types](docs/screenshots/stats.png) | ![Plans, with the shared lists tab](docs/screenshots/plans.png) | ![New place form that fills itself from a pasted link](docs/screenshots/new-place.png) | ![List of places in the dark theme](docs/screenshots/list-dark.png) | ![Sign-in with Google or a username and password](docs/screenshots/sign-in-dark.png) |
+
+<sub>Screenshots use made-up sample places and people.</sub>
+
+## Highlights
+
+- **Local-first with cloud sync**: the app reads and writes on the device, works offline and syncs in the background with Supabase (last write wins, deletions as tombstones, versioned photos in a private bucket).
+- **Security in the database**: Row Level Security on every table and on the photos, including shared lists where members read each other's places but can only remove their own. The policies were tested against a real Postgres with users trying to read, join and edit what they should not.
+- **Hardened front end**: a strict Content Security Policy, no code from CDNs (libraries are vendored with pinned SHA-512 hashes), everything escaped before it reaches the DOM, and a CAPTCHA on username sign-up.
+- **No framework, no backend of my own**: vanilla JavaScript, HTML and CSS served as static files, with a service worker for offline use, Spanish and English, and light and dark themes.
+- **Done in the browser**: parsing Google Takeout exports (.zip included, with `DecompressionStream`), compressing a whole selection into a share link, creating calendar files with alarms, and working out the country of each place from map outlines.
 
 ## Features
 
+### Saving a place in seconds
+
 - **Paste a Google Maps link and the rest fills itself.** The app reads the name and coordinates from the link (or finds the place by name when it is a short share link), then looks it up in OpenStreetMap to complete the address, city, region, country, website and category.
 - **Save from Instagram, TikTok or Google Maps**: on Android the installed app appears in the share sheet; on iPhone, copy the link and tap “Pegar” in the form. Video links go to “where you found it”, map links fill in the place.
-- **“Where shall we go today?”**: tell the app what you fancy (places to visit or favourites, type, distance, maximum price, tags, open now) and it picks one at random, without repeating until all have come up.
-- **Tags, price and what to order**: free tags such as “terrace” or “dog friendly”, a € to €€€€ price and the dishes to try. Filter by tags (places with all of them), by price and by your minimum rating.
-- **Places with dates**: markets, exhibitions or pop-ups that are only on for a while. The app flags the ones that end within a week, and adds them to your calendar with a real reminder two days before they end (plans with a date get one the evening before).
-- **Your travel map**: the countries and cities you have been to, coloured on a world map, plus the countries where you still have places to visit.
-- **Shared lists with friends** (needs cloud sync): you and your friends add places to the same list and see them on the map. People join with an invite link the owner can replace at any time; each person can only remove what they added, and personal notes and photos are never shared unless you choose to include your notes.
-- **Home-screen shortcuts** (Android): press and hold the icon to add a place, ask “where shall we go today?” or see what is nearby.
-- **Pending places nearby**: one tap lists what you still want to visit within 2 km (open ones first), with a “surprise me” button.
-- **Who recommended it**: save the person, see all their recommendations from a place card, and group the list by person.
-- **Visit diary and photo album**: date of the visit and “would you go back?”, up to 20 photos per place (swipe through them on the place card, pick the cover), and an album view with all your photos grouped by month.
-- **Plans**: group places for a day or a trip, reorder them or sort them by distance, see them numbered and joined on the map, open the route in Google Maps and share the plan by link.
 - **Import your Google Maps lists** from a Google Takeout export (.zip, .csv or .json). Takeout lists carry no coordinates, so each place is looked up by name near you and only placed when the name matches.
-- **Your stats**: places visited, visits per month, favourite types, top cities and who recommends best (by the places you would go back to).
-- **Works offline**: a service worker keeps the app, its libraries and the map areas you have seen, so it opens without a connection.
-- **Asks for location like a phone app**: explains why before the system prompt and, if location is blocked, shows the steps to unblock it on iPhone or Android.
+- **Tags, price and what to order**: free tags such as “terrace” or “dog friendly”, a € to €€€€ price and the dishes to try. Filter by tags (places with all of them), by price and by your minimum rating.
+- **Who recommended it**: save the person, see all their recommendations from a place card, and group the list by person.
+- **Where you found it**: save the reel or TikTok that recommended the place and open it from its card.
+- **Photos**: resized on the device and stored in IndexedDB; places without one show an illustration built from their category's emoji and colour.
+- **Places with dates**: markets, exhibitions or pop-ups that are only on for a while. The app flags the ones that end within a week, and adds them to your calendar with a real reminder two days before they end (plans with a date get one the evening before).
+
+### Deciding where to go
+
+- **“Where shall we go today?”**: tell the app what you fancy (places to visit or favourites, type, distance, maximum price, tags, open now) and it picks one at random, without repeating until all have come up.
+- **Pending places nearby**: one tap lists what you still want to visit within 2 km (open ones first), with a “surprise me” button.
 - **Open now**: opening hours from OpenStreetMap, shown as open or closed on cards and place details.
-- **Share a selection by link**: the places you are viewing travel compressed inside the link itself (no server, no photos); whoever opens it can add them to their own app, credited to you.
 - **Map, list and album views** with colour-coded pins per category; visited places are marked differently.
 - **Opens where you are**: the map centres on your current location on launch.
 - **Categories as lists**: a short starting set (restaurants, cafés, bars, shops, culture, outdoors, stays) plus any you add; filter by several at once.
 - **Filter or group by place**: filter by city, region or country, and group the list by city or by category.
-- **Photos**: resized on the device and stored in IndexedDB; places without one show an illustration built from their category's emoji and colour.
-- **Where you found it**: save the reel or TikTok that recommended the place and open it from its card.
 - **Emoji categories**: each category has its own emoji and colour on pins and cards, editable from the settings. Categories are picked from a foldable sidebar on tablets and desktop, or a menu on phones.
-- **Spanish and English**: follows the device language, or choose it in the settings. Your own data (types, notes) is never translated.
-- **Light, dark or automatic theme**, and three map styles: soft colour (default), grey and full colour.
+
+### Plans and friends
+
+- **Plans**: group places for a day or a trip, reorder them or sort them by distance, see them numbered and joined on the map, open the route in Google Maps and share the plan by link.
+- **Shared lists with friends** (needs cloud sync): you and your friends add places to the same list and see them on the map. People join with an invite link the owner can replace at any time; each person can only remove what they added, and personal notes and photos are never shared unless you choose to include your notes.
+- **Share a selection by link**: the places you are viewing travel compressed inside the link itself (no server, no photos); whoever opens it can add them to their own app, credited to you.
+
+### Remembering where you have been
+
 - **Place card** with 1–5 star rating (also a filter and a “favourites” option when picking a place), "want to go / been there" status, notes, and links to the website, the Google Maps listing and directions.
+- **Visit diary and photo album**: date of the visit and “would you go back?”, up to 20 photos per place (swipe through them on the place card, pick the cover), and an album view with all your photos grouped by month.
+- **Your travel map**: the countries and cities you have been to, coloured on a world map, plus the countries where you still have places to visit.
+- **Your stats**: places visited, visits per month, favourite types, top cities and who recommends best (by the places you would go back to).
+
+### An app on your phone
+
+- **Installable** on iOS/Android home screens as a web app.
+- **Works offline**: a service worker keeps the app, its libraries and the map areas you have seen, so it opens without a connection.
+- **Home-screen shortcuts** (Android): press and hold the icon to add a place, ask “where shall we go today?” or see what is nearby.
+- **Asks for location like a phone app**: explains why before the system prompt and, if location is blocked, shows the steps to unblock it on iPhone or Android.
 - **Cloud sync with Google, or a username and password** (optional): places, categories, plans and photos are saved to Supabase and synced across devices; each user only sees their own data. Without an account the app works fully offline on the device.
 - **JSON backup**: export and import, as an extra safety copy.
-- **Installable** on iOS/Android home screens as a web app.
+- **Spanish and English**: follows the device language, or choose it in the settings. Your own data (types, notes) is never translated.
+- **Light, dark or automatic theme**, and three map styles: soft colour (default), grey and full colour.
 
 ## Tech stack
 
