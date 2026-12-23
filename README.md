@@ -131,43 +131,11 @@ vercel.json           Vercel settings: build command, output folder and security
 
 ## Running it
 
-Open `index.html` in a browser, or serve the folder with any static server:
+Serve the folder with any static server (`python3 -m http.server`) and open it on `localhost`. Without configuration the app runs in local-only mode, with everything stored on the device.
 
-```bash
-python3 -m http.server 8000
-```
+## Deployment
 
-Geolocation requires HTTPS or `localhost`.
-
-## Deploying on Vercel with Supabase
-
-**1. Supabase (database and sign-in)**
-
-1. Create a project at [supabase.com](https://supabase.com/).
-2. In **SQL Editor**, paste and run [`supabase/schema.sql`](supabase/schema.sql). Run it again after updating the app: it only adds what is missing and never deletes data.
-3. In **Authentication → Sign In / Providers**, enable **Google** with an OAuth client from [Google Cloud](https://console.cloud.google.com/apis/credentials) (type “Web application”) whose authorised redirect URI is exactly `https://<project>.supabase.co/auth/v1/callback` (otherwise Google answers `redirect_uri_mismatch`). While the Google app is in “Testing”, only the accounts added under **Audience → Test users** can sign in; the sign-in screen says so. Once the Google app is published, set `GOOGLE_TESTING` to `false` in `js/app.js` to hide that notice.
-4. For sign-in with a username and password: in **Authentication → Sign In / Providers → Email**, keep **Email** on and turn **Confirm email** off. There is no email: the username becomes an address on a reserved domain (`usuarios.mis-sitios.example`) that never receives mail, so no email is sent and a forgotten password cannot be reset. A username account and a Google account are separate accounts.
-5. In **Project Settings → API Keys**, copy the project URL and the **publishable** (or legacy **anon**) key. Never use the secret or `service_role` key in the app.
-
-**2. Vercel (hosting)**
-
-1. In [Vercel](https://vercel.com/new), import this GitHub repository. [`vercel.json`](vercel.json) already sets the build command and the output folder: leave “Framework Preset” as **Other**.
-2. In **Settings → Environment Variables**, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` with the values above (Vercel's Supabase integration names, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, also work).
-3. Deploy. Without the variables the app still deploys, in local-only mode.
-
-**3. Connect them**
-
-In Supabase, **Authentication → URL Configuration**: set **Site URL** to your Vercel address (e.g. `https://mis-sitios.vercel.app`) and add it to **Redirect URLs** as `https://mis-sitios.vercel.app/**`. To sign in on preview deployments too, also add `https://*-<your-vercel-team>.vercel.app/**`.
-
-**4. CAPTCHA against bots (optional)**
-
-Supabase can require a [Cloudflare Turnstile](https://www.cloudflare.com/application-services/products/turnstile/) check for username sign-up and sign-in (Google sign-in does not use it). Do it in this order, or nobody can sign in with a username in between:
-
-1. In Cloudflare, **Turnstile → Add widget**: add your Vercel domain (and `localhost` to test), mode **Managed**. Copy the **site key** and the **secret key**.
-2. In Vercel, add the environment variable `TURNSTILE_SITE_KEY` with the site key (it is public) and redeploy.
-3. Only then, in Supabase, **Authentication → Attack Protection**: turn on **CAPTCHA protection**, provider **Turnstile**, and paste the **secret key**.
-
-To check the build locally: `SUPABASE_URL=… SUPABASE_ANON_KEY=… node scripts/build.mjs` and serve the `dist/` folder.
+The live version is hosted on **Vercel**, with **Supabase** for sign-in, the database and photo storage, and **Cloudflare Turnstile** as the CAPTCHA. The database schema and its Row Level Security policies are in [`supabase/schema.sql`](supabase/schema.sql). The build ([`scripts/build.mjs`](scripts/build.mjs)) writes the public configuration from the `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `TURNSTILE_SITE_KEY` environment variables, and refuses to run with a secret key.
 
 ## License and disclaimer
 
