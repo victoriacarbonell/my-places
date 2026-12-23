@@ -57,7 +57,7 @@ I built it because I loved the original simplicity of list-based place apps like
 
 - **Local-first with optional cloud sync.** The app reads and writes local data and syncs in the background, so it is fast and works offline. Sync pulls everything, merges by an `updated` timestamp (last write wins) and pushes only what changed, with deletions sent as tombstones. Photos are versioned and stored in a private bucket.
 - **Security in the database, not the client.** The Supabase publishable key ships with the app by design; every table and the photos bucket are locked down with Row Level Security so each user can only reach their own rows and files ([`supabase/schema.sql`](supabase/schema.sql)).
-- **Static hosting.** No server code: the app is plain static files (GitHub Pages or Vercel) and talks to Supabase directly. The only build step, for Vercel, copies the files and writes the Supabase URL and public key from environment variables; it refuses to run with a secret key.
+- **Static hosting.** No server code: the app is plain static files hosted on Vercel and talks to Supabase directly. The only build step, for Vercel, copies the files and writes the Supabase URL and public key from environment variables; it refuses to run with a secret key.
 - **Shared lists live in the cloud, personal places do not have to.** Your own places stay local-first and private. Shared lists are cloud data that every member reads: only members can see a list, joining needs the invite code, and the database (not the app) signs each shared place with its author and decides who may remove it. The policies were tested against Postgres with several users trying to read, join, edit and remove what they should not.
 - **Reminders through the calendar.** A web app cannot notify you when it is closed (not on iPhone at all), so dated places and plans become calendar events with an alarm, which the phone does show.
 - **OpenStreetMap instead of the Google Maps APIs.** It avoids API keys and billing for a personal tool, while every place still links to Google Maps for reviews, opening hours and directions.
@@ -71,7 +71,7 @@ I built it because I loved the original simplicity of list-based place apps like
 index.html            App shell
 css/styles.css        Styles (light and dark themes)
 js/app.js             App logic: data model, map, views, forms, search, sync, backup
-js/config.js          Supabase project URL and publishable key (empty = local-only)
+js/config.js          Supabase settings: empty in the repository (local-only); written by the build on Vercel
 supabase/schema.sql   Tables, Row Level Security policies, shared lists and photo storage
 sw.js                 Service worker (offline use)
 manifest.webmanifest  Web app manifest (share target and home-screen shortcuts)
@@ -96,7 +96,7 @@ Geolocation requires HTTPS or `localhost`.
 
 1. Create a project at [supabase.com](https://supabase.com/).
 2. In **SQL Editor**, paste and run [`supabase/schema.sql`](supabase/schema.sql). Run it again after updating the app: it only adds what is missing and never deletes data.
-3. In **Authentication → Sign In / Providers**, enable **Google** with an OAuth client from [Google Cloud](https://console.cloud.google.com/apis/credentials) (type “Web application”) whose authorised redirect URI is `https://<project>.supabase.co/auth/v1/callback`.
+3. In **Authentication → Sign In / Providers**, enable **Google** with an OAuth client from [Google Cloud](https://console.cloud.google.com/apis/credentials) (type “Web application”) whose authorised redirect URI is exactly `https://<project>.supabase.co/auth/v1/callback` (otherwise Google answers `redirect_uri_mismatch`). While the Google app is in “Testing”, only the accounts added under **Audience → Test users** can sign in.
 4. In **Project Settings → API Keys**, copy the project URL and the **publishable** (or legacy **anon**) key. Never use the secret or `service_role` key in the app.
 
 **2. Vercel (hosting)**
@@ -110,8 +110,6 @@ Geolocation requires HTTPS or `localhost`.
 In Supabase, **Authentication → URL Configuration**: set **Site URL** to your Vercel address (e.g. `https://mis-sitios.vercel.app`) and add it to **Redirect URLs** as `https://mis-sitios.vercel.app/**`. To sign in on preview deployments too, also add `https://*-<your-vercel-team>.vercel.app/**`.
 
 To check the build locally: `SUPABASE_URL=… SUPABASE_ANON_KEY=… node scripts/build.mjs` and serve the `dist/` folder.
-
-The app also runs on GitHub Pages or any static host without the build: put the URL and key in [`js/config.js`](js/config.js).
 
 ## License and disclaimer
 
