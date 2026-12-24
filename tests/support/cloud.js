@@ -159,8 +159,13 @@ export async function useCloud(context, { as, accounts = new Map() } = {}) {
   await context.route(`${TEST_API}/rest/v1/**`, async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-    const response = await route.fetch({ url: req.url().replace(`${TEST_API}/rest/v1`, POSTGREST) });
-    return route.fulfill({ response, headers: { ...response.headers(), ...CORS } });
+    try {
+      const response = await route.fetch({ url: req.url().replace(`${TEST_API}/rest/v1`, POSTGREST) });
+      await route.fulfill({ response, headers: { ...response.headers(), ...CORS } });
+    } catch (e) {
+      // The test closed the page (or a second device) while a sync was on its way: nothing to answer.
+      if (!/disposed|closed/i.test(e.message)) throw e;
+    }
   });
   const auth = fakeAuth(accounts);
   await context.route(`${TEST_API}/auth/v1/**`, auth.handler);

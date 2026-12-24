@@ -23,12 +23,14 @@ export default [
     },
   },
   {
-    // The app: classic scripts loaded by index.html, run in the browser.
+    // The app: ES modules run in the browser, starting at js/main.js. Leaflet (L) is a classic script.
     files: ['js/**/*.js'],
-    languageOptions: {
-      sourceType: 'script',
-      globals: { ...globals.browser, L: 'readonly', supabase: 'readonly', mountCaptcha: 'readonly' },
-    },
+    languageOptions: { sourceType: 'module', globals: { ...globals.browser, L: 'readonly' } },
+  },
+  {
+    // Classic scripts: theme.js runs before the page is drawn; config.js is written by the build.
+    files: ['js/theme.js', 'js/config.js'],
+    languageOptions: { sourceType: 'script' },
   },
   {
     files: ['sw.js'],
@@ -44,24 +46,5 @@ export default [
     files: ['tests/**/*.{js,mjs}'],
     languageOptions: { globals: { ...globals.browser } },
     rules: { 'max-lines-per-function': 'off', 'max-lines': 'off' },
-  },
-  {
-    // TEMPORARY: js/app.js predates these rules and is being split into modules.
-    // Remove this block once that is done.
-    files: ['js/app.js'],
-    rules: {
-      'max-lines-per-function': 'off',
-      complexity: 'off',
-      'max-depth': 'off',
-      'max-params': 'off',
-      'max-lines': 'off',
-      'no-var': 'off',
-      'prefer-const': 'off',
-      'no-shadow': 'off',
-      'no-empty': 'off',
-      'no-cond-assign': 'off',
-      'no-param-reassign': 'off',
-      'no-unused-vars': 'off',
-    },
   },
 ];

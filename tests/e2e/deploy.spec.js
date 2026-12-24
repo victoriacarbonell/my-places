@@ -1,6 +1,7 @@
 // What a deploy produces: the build, the service worker's updates and the offline app.
 import { execFileSync } from 'node:child_process';
-import { appendFile, cp, readFile, rm } from 'node:fs/promises';
+import { appendFile, cp, readdir, readFile, rm } from 'node:fs/promises';
+import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, seed } from '../support/fixtures.js';
 import { serve } from '../support/serve.js';
@@ -58,7 +59,7 @@ test('a deploy shows on the first visit, and the app opens offline', async ({ pa
   await page.reload();
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
-  await appendFile(`${dir}/js/app.js`, '\nwindow.DEPLOY_MARK = 2;\n');
+  await appendFile(`${dir}/js/main.js`, '\nwindow.DEPLOY_MARK = 2;\n');
   await appendFile(`${dir}/css/styles.css`, '\nbody { --deploy-mark: 2; }\n');
   await page.reload();
   expect(await page.evaluate(() => window.DEPLOY_MARK)).toBe(2);
@@ -75,4 +76,17 @@ test('a deploy shows on the first visit, and the app opens offline', async ({ pa
   await context.setOffline(false);
   site.stop();
   await rm(dir, { recursive: true });
+});
+
+// Offline, the app only opens if every file it loads is in the cache: a module missing from the
+// list breaks the whole import graph. And a file listed but gone makes the install fail.
+// eslint-disable-next-line no-empty-pattern
+test('the service worker caches every script of the app', async ({}) => {
+  const sw = await readFile(`${ROOT}/sw.js`, 'utf8');
+  const shell = [...sw.match(/const SHELL = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const scripts = (await readdir(`${ROOT}/js`, { recursive: true }))
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => `js/${f.split(sep).join('/')}`);
+  expect(shell.filter((f) => f.startsWith('js/')).sort()).toEqual(scripts.sort());
+  expect(new Set(shell).size).toBe(shell.length);
 });

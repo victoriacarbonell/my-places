@@ -117,9 +117,12 @@ Recommendations come from everywhere: a friend's message, a reel, a Google Maps 
 ```
 index.html            App shell
 css/styles.css        Styles (light and dark themes)
-js/app.js             App logic: data model, map, views, forms, search, sync, backup
+js/main.js            Entry point (ES modules, no bundler): wires the page and starts the app
+js/core/              Data and rules, no screens: storage, data model and migrations, filters, hours, plans
+js/io/                Outside formats: OpenStreetMap lookups, Google Maps links and Takeout, shared links, backups
+js/ui/                Screens: map, list, place sheet, add form, plans, stats, settings
+js/cloud/             Supabase: sign-in (with the Turnstile "not a robot" check), sync and shared lists
 js/theme.js           Applies the saved theme before the page is drawn
-js/captcha.js         "Not a robot" check (Cloudflare Turnstile) when creating a user or signing in
 js/config.js          Public settings: the Turnstile site key; Supabase is empty here and written by the build on Vercel
 supabase/schema.sql   Tables, Row Level Security policies, shared lists and photo storage
 sw.js                 Service worker (offline use)
@@ -129,6 +132,7 @@ vendor/               Third-party libraries and fonts, each with its licence (wr
 scripts/build.mjs     Build for Vercel: copies the app to dist/ and writes js/config.js from the environment
 scripts/vendor.mjs    Copies the libraries into vendor/ from npm, checking pinned hashes
 vercel.json           Vercel settings: build command, output folder and security headers
+tests/unit/           Unit tests (node:test) for the pure modules: hours, links, CSV, zip, shared links, sync
 tests/e2e/            End-to-end tests (Playwright), one file per area of the app
 tests/db/             Row Level Security tests, run on a fresh Postgres with the real schema
 tests/support/        Test helpers: a server with Vercel's headers, a fake Supabase Auth, fixtures
@@ -137,7 +141,7 @@ tests/support/        Test helpers: a server with Vercel's headers, a fake Supab
 
 ## Running it
 
-Serve the folder with any static server and open it on `localhost`, for example `npm run serve` (which also sends the security headers of `vercel.json`). The app has no runtime dependencies and no build step: without configuration it runs in local-only mode, with everything stored on the device.
+Serve the folder with any static server and open it on `localhost`, for example `npm run serve` (which also sends the security headers of `vercel.json`). The app has no runtime dependencies and no build step (the browser loads the ES modules as they are): without configuration it runs in local-only mode, with everything stored on the device.
 
 ## Development
 
@@ -145,7 +149,8 @@ Serve the folder with any static server and open it on `localhost`, for example 
 npm install          # development tools only: the app itself has no dependencies
 npm run lint         # ESLint, Stylelint and html-validate
 npm run format       # Prettier
-npm test             # end-to-end tests in Chromium (npx playwright install chromium, once)
+npm test             # unit tests, then end-to-end tests in Chromium (npx playwright install chromium, once)
+npm run test:unit    # unit tests only (Node, no browser)
 npm run test:db      # Row Level Security tests (needs psql and a Postgres; PG* variables say where)
 ```
 

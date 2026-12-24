@@ -1,5 +1,6 @@
-# Checks every push and pull request: code style, the database's security rules and the app
-# end to end in a real browser, against a real Postgres and PostgREST with supabase/schema.sql.
+# Checks every push and pull request: code style, the pure modules on their own, the database's
+# security rules, and the app end to end in a real browser, against a real Postgres and PostgREST
+# with supabase/schema.sql.
 name: CI
 
 on:
@@ -55,6 +56,9 @@ jobs:
           cache: npm
       - run: npm ci
 
+      - name: Unit tests
+        run: npm run test:unit
+
       - name: Database security rules
         run: npm run test:db
 
@@ -75,7 +79,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: End-to-end tests
-        run: npm test
+        run: npm run test:e2e
 
       - uses: actions/upload-artifact@v7
         if: failure()

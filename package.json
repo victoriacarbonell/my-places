@@ -19,7 +19,8 @@
     "lint:html": "html-validate index.html",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run test:e2e",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test --import ./tests/unit/setup.mjs \"tests/unit/*.test.mjs\"",
     "test:e2e": "playwright test",
     "test:db": "node tests/db/run.mjs"
   },
