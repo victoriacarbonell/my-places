@@ -9,7 +9,7 @@ import { emo } from '../core/store.js';
 export const hero = (c, photo, cls = '') =>
   photo
     ? `<div class="hero ${cls}"><img src="${esc(photo)}" alt=""></div>`
-    : `<div class="hero art ${cls}" style="--c:${col(c.color)}"><span>${esc(emo(c))}</span></div>`;
+    : `<div class="hero art ${cls}" data-tint="${col(c.color)}"><span>${esc(emo(c))}</span></div>`;
 
 /** Five stars, the first n filled; or "no rating". */
 export function starsHTML(n) {
@@ -30,3 +30,31 @@ export function evHTML(p, big) {
 /** A toggle button in a row of chips. `attr` is the data attribute that says what it stands for. */
 export const chip = (on, attr, label) =>
   `<button type="button" class="chip${on ? ' on' : ''}" ${attr} aria-pressed="${on}">${label}</button>`;
+
+// What the markup asks for with data attributes, set through the CSSOM: the Content Security
+// Policy does not allow style="" attributes. data-tint: a colour (--c); data-width and
+// data-height: a share of the parent, in %.
+const PAINT = {
+  tint: (el, v) => el.style.setProperty('--c', v),
+  width: (el, v) => (el.style.width = `${+v}%`),
+  height: (el, v) => (el.style.height = `${+v}%`),
+};
+const PAINTED = Object.keys(PAINT)
+  .map((k) => `[data-${k}]`)
+  .join(',');
+
+function paint(root) {
+  const els = root.matches(PAINTED)
+    ? [root, ...root.querySelectorAll(PAINTED)]
+    : root.querySelectorAll(PAINTED);
+  for (const el of els) for (const k in PAINT) if (el.dataset[k] !== undefined) PAINT[k](el, el.dataset[k]);
+}
+
+/** Paints what is on the page now and everything added later (sheets, list, map pins). */
+export function watchPaint(root = document.body) {
+  paint(root);
+  new MutationObserver((changes) => {
+    for (const change of changes)
+      for (const node of change.addedNodes) if (node.nodeType === Node.ELEMENT_NODE) paint(node);
+  }).observe(root, { childList: true, subtree: true });
+}

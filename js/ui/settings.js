@@ -41,10 +41,10 @@ const THEMES = [
 
 const importsHTML =
   () => `<h3>${T('Importar tus listas de Google Maps', 'Import your Google Maps lists')}</h3>
-  <p class="hint" style="margin:0 0 8px">${T('En <b>takeout.google.com</b> marca solo <b>Guardado</b>, descarga el .zip y elígelo aquí (también valen los .csv o .json de dentro).', 'On <b>takeout.google.com</b> select only <b>Saved</b>, download the .zip and choose it here (the .csv or .json files inside also work).')}</p>
-  <button class="btn" id="s-gm" style="width:100%">${T('Elegir archivo de Google Takeout', 'Choose a Google Takeout file')}</button>
+  <p class="hint u-m-0 u-mb-8">${T('En <b>takeout.google.com</b> marca solo <b>Guardado</b>, descarga el .zip y elígelo aquí (también valen los .csv o .json de dentro).', 'On <b>takeout.google.com</b> select only <b>Saved</b>, download the .zip and choose it here (the .csv or .json files inside also work).')}</p>
+  <button class="btn u-w-full" id="s-gm">${T('Elegir archivo de Google Takeout', 'Choose a Google Takeout file')}</button>
   <h3>${T('Guardar desde Instagram, TikTok o Google Maps', 'Save from Instagram, TikTok or Google Maps')}</h3>
-  <p class="hint" style="margin:0">${T('En Android, con la app instalada en la pantalla de inicio, toca <b>Compartir</b> en el reel o en el sitio y elige <b>Mis sitios</b>.<br>En iPhone: toca <b>Compartir → Copiar enlace</b>, abre la app, toca <b>+</b> y luego <b>📋 Pegar</b>.', 'On Android, with the app installed on your home screen, tap <b>Share</b> on the reel or the place and choose <b>Mis sitios</b>.<br>On iPhone: tap <b>Share → Copy link</b>, open the app, tap <b>+</b> and then <b>📋 Paste</b>.')}</p>`;
+  <p class="hint u-m-0">${T('En Android, con la app instalada en la pantalla de inicio, toca <b>Compartir</b> en el reel o en el sitio y elige <b>Mis sitios</b>.<br>En iPhone: toca <b>Compartir → Copiar enlace</b>, abre la app, toca <b>+</b> y luego <b>📋 Pegar</b>.', 'On Android, with the app installed on your home screen, tap <b>Share</b> on the reel or the place and choose <b>Mis sitios</b>.<br>On iPhone: tap <b>Share → Copy link</b>, open the app, tap <b>+</b> and then <b>📋 Paste</b>.')}</p>`;
 
 const choicesHTML = () => `<h3>${T('Idioma', 'Language')}</h3>
   ${choiceHTML('s-lang', LANGUAGES, U.lang || 'auto')}
@@ -58,12 +58,12 @@ const choicesHTML = () => `<h3>${T('Idioma', 'Language')}</h3>
   )}`;
 
 const backupHTML = () => `<h3>${T('Copia de seguridad', 'Backup')}</h3>
-  <p class="hint" style="margin:0 0 8px">${session ? T('Tus sitios ya se guardan en la nube. Esta copia es un extra.', 'Your places are already saved in the cloud. This copy is an extra.') : T('Sin cuenta, tus sitios solo viven en este navegador. Descarga una copia de vez en cuando.', 'Without an account, your places only live in this browser. Download a copy now and then.')}</p>
+  <p class="hint u-m-0 u-mb-8">${session ? T('Tus sitios ya se guardan en la nube. Esta copia es un extra.', 'Your places are already saved in the cloud. This copy is an extra.') : T('Sin cuenta, tus sitios solo viven en este navegador. Descarga una copia de vez en cuando.', 'Without an account, your places only live in this browser. Download a copy now and then.')}</p>
   <div class="row"><button class="btn main" id="s-exp">${T('Descargar copia', 'Download copy')}</button><button class="btn" id="s-imp">${T('Importar copia', 'Import copy')}</button></div>
   <div class="row"><button class="btn" id="s-copy">${T('Copiar como texto', 'Copy as text')}</button><button class="btn danger" id="s-wipe">${T('Borrar todos los sitios', 'Delete all places')}</button></div>`;
 
 const settingsHTML = () => `<h2>${T('Ajustes', 'Settings')}</h2>
-  <div class="row" style="margin:6px 0 4px"><button class="btn" id="s-stats">📊 ${T('Estadísticas', 'Stats')}</button><button class="btn" id="s-world">🗺️ ${T('Mapa recorrido', 'Travel map')}</button></div>
+  <div class="row u-m-0 u-mt-6 u-mb-4"><button class="btn" id="s-stats">📊 ${T('Estadísticas', 'Stats')}</button><button class="btn" id="s-world">🗺️ ${T('Mapa recorrido', 'Travel map')}</button></div>
   <p class="sub">${nPlaces(D.places.length)} ${T(D.places.length === 1 ? 'guardado' : 'guardados', 'saved')}.</p>
   <h3>${T('Cuenta', 'Account')}</h3>
   ${accountHTML()}

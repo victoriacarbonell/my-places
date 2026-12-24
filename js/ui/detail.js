@@ -44,7 +44,7 @@ function headHTML(p) {
   const where =
     [p.address, p.city, p.country].filter(Boolean).join(' · ') || T('Sin dirección', 'No address');
   const away = d < Infinity ? T(' · a ', ' · ') + fmtD(d) + T('', ' away') : '';
-  return `<span class="badge" style="--c:${col(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
+  return `<span class="badge" data-tint="${col(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
     <h2>${esc(p.name)}</h2>
     <p class="sub">${esc(where)}${away}</p>
     ${evHTML(p, true)}`;

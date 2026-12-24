@@ -18,7 +18,7 @@ const forgetInvite = () => {
 const joinHTML =
   () => `<div id="jn-sheet" class="locsheet"><div class="locic">👯</div><h2>${T('Te han invitado a una lista compartida', 'You have been invited to a shared list')}</h2>
     <p class="sub">${session ? T('Al unirte verás sus sitios y podrás añadir los tuyos. Los demás verán tu nombre.', 'When you join you will see its places and can add yours. The others will see your name.') : T('Inicia sesión para unirte. Tus sitios personales siguen siendo solo tuyos.', 'Sign in to join. Your own places stay yours only.')}</p>
-    <div class="row" style="margin-top:16px"><button class="btn" id="jn-no">${T('Ahora no', 'Not now')}</button><button class="btn main" id="jn-yes">${session ? T('Unirme', 'Join') : T('Iniciar sesión', 'Sign in')}</button></div></div>`;
+    <div class="row u-mt-16"><button class="btn" id="jn-no">${T('Ahora no', 'Not now')}</button><button class="btn main" id="jn-yes">${session ? T('Unirme', 'Join') : T('Iniciar sesión', 'Sign in')}</button></div></div>`;
 
 async function join(code) {
   joining = true;

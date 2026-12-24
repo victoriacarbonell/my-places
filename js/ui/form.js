@@ -62,8 +62,8 @@ function nameAndTypeHTML(p) {
   return `<label for="f-name">${T('Nombre', 'Name')}</label>
     <input id="f-name" data-f="name" value="${esc(p.name)}" placeholder="${T('Ej. La Trastienda Vintage', 'E.g. The Corner Café')}" autocomplete="off">
     <label for="f-cat">${T('Tipo', 'Type')}</label>
-    <div class="row" style="margin-top:0"><select id="f-cat">${types.join('')}</select><button type="button" class="btn" id="f-newcat" style="flex:none">${T('+ Nuevo', '+ New')}</button></div>
-    <div class="row erow" id="f-catbox" hidden><button type="button" class="ebtn" id="f-cate" data-v="📍" aria-label="${T('Elegir emoji', 'Choose emoji')}">📍</button><input id="f-catname" placeholder="${T('Nombre del tipo nuevo', 'Name of the new type')}" autocomplete="off"><button type="button" class="btn main" id="f-catadd" style="flex:none">${T('Crear', 'Create')}</button></div>
+    <div class="row u-mt-0"><select id="f-cat">${types.join('')}</select><button type="button" class="btn u-flex-none" id="f-newcat">${T('+ Nuevo', '+ New')}</button></div>
+    <div class="row erow" id="f-catbox" hidden><button type="button" class="ebtn" id="f-cate" data-v="📍" aria-label="${T('Elegir emoji', 'Choose emoji')}">📍</button><input id="f-catname" placeholder="${T('Nombre del tipo nuevo', 'Name of the new type')}" autocomplete="off"><button type="button" class="btn main u-flex-none" id="f-catadd">${T('Crear', 'Create')}</button></div>
     ${emojiGrid()}`;
 }
 
@@ -76,7 +76,7 @@ function locationHTML(p) {
     `<div><label for="f-${k}">${label}</label><input id="f-${k}" data-f="${k}" value="${esc(p[k])}"></div>`;
   return `<label>${T('Ubicación', 'Location')}</label>
     <div class="loc ${has ? 'ok' : ''}">${where}</div>
-    <div class="row"><input id="geoQ" type="search" placeholder="${T('Busca el nombre o la dirección', 'Search by name or address')}" value="${esc(p.name)}"><button type="button" class="btn main" id="geoGo" style="flex:none">${T('Buscar', 'Search')}</button></div>
+    <div class="row"><input id="geoQ" type="search" placeholder="${T('Busca el nombre o la dirección', 'Search by name or address')}" value="${esc(p.name)}"><button type="button" class="btn main u-flex-none" id="geoGo">${T('Buscar', 'Search')}</button></div>
     <ul id="geoRes"></ul>
     <div class="row"><button type="button" class="btn" id="pickMap">${T('Elegir en el mapa', 'Pick on the map')}</button><button type="button" class="btn" id="useMe">${T('Estoy aquí', 'I am here')}</button></div>
     <div class="trio">${field('city', T('Ciudad', 'City'))}${field('region', T('Región', 'Region'))}${field('country', T('País', 'Country'))}</div>`;
@@ -121,7 +121,7 @@ function datesAndNotesHTML(p) {
   const dated = !!(p.starts || p.ends);
   return `<label for="f-dishes">${T('Qué pedir', 'What to order')}</label>
     <textarea id="f-dishes" data-f="dishes" rows="2" placeholder="${T('Lo que te recomendaron probar o lo que te gustó', 'What you were told to try, or what you liked')}">${esc(p.dishes || '')}</textarea>
-    <div class="checks" style="margin-top:16px"><label><input type="checkbox" id="f-dated"${dated ? ' checked' : ''}> ${T('Solo durante unas fechas', 'Only on certain dates')}</label></div>
+    <div class="checks u-mt-16"><label><input type="checkbox" id="f-dated"${dated ? ' checked' : ''}> ${T('Solo durante unas fechas', 'Only on certain dates')}</label></div>
     <div id="f-dates"${dated ? '' : ' hidden'}>
       <div class="duo"><div><label for="f-starts">${T('Desde', 'From')}</label><input id="f-starts" data-f="starts" type="date" value="${esc(p.starts || '')}"></div><div><label for="f-ends">${T('Hasta', 'Until')}</label><input id="f-ends" data-f="ends" type="date" value="${esc(p.ends || '')}"></div></div>
       <p class="hint">${T('Para mercadillos, exposiciones o pop-ups. La app te avisa cuando les quede una semana.', 'For markets, exhibitions or pop-ups. The app lets you know when they have a week left.')}</p>
@@ -144,7 +144,7 @@ const SECTIONS = [
 const formHTML = (p) => `<h2>${p.id ? T('Editar sitio', 'Edit place') : T('Nuevo sitio', 'New place')}</h2>
     <form id="f" novalidate>
       ${SECTIONS.map((section) => section(p)).join('\n')}
-      <div class="row" style="margin-top:20px"><button type="button" class="btn" id="f-cancel">${T('Cancelar', 'Cancel')}</button><button type="submit" class="btn main">${T('Guardar', 'Save')}</button></div>
+      <div class="row u-mt-20"><button type="button" class="btn" id="f-cancel">${T('Cancelar', 'Cancel')}</button><button type="submit" class="btn main">${T('Guardar', 'Save')}</button></div>
     </form>`;
 
 async function pasteLink() {

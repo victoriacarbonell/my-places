@@ -32,7 +32,7 @@ function listsHTML(lists) {
     <p class="sub">${T('Elige qué listas importar y si son sitios pendientes o en los que ya has estado.', 'Choose which lists to import and whether they are places to visit or places you have been.')}</p>
     ${lists.map(listHTML).join('')}
     <p class="hint">${T('Google no incluye la ubicación en sus listas: buscaré cada sitio por su nombre cerca de ti. Los que no encuentre quedarán en la lista, sin ubicación.', 'Google does not include the location in its lists: I will look up each place by name near you. Those I cannot find stay in the list, without a location.')}</p>
-    <div class="row" style="margin-top:16px"><button class="btn" id="gm-no">${T('Cancelar', 'Cancel')}</button><button class="btn main" id="gm-go"${n ? '' : ' disabled'}>${T('Importar', 'Import')} ${nPlaces(n)}</button></div>`;
+    <div class="row u-mt-16"><button class="btn" id="gm-no">${T('Cancelar', 'Cancel')}</button><button class="btn main" id="gm-go"${n ? '' : ' disabled'}>${T('Importar', 'Import')} ${nPlaces(n)}</button></div>`;
 }
 
 function chooseLists(lists) {
@@ -137,7 +137,7 @@ function showResult(added, dup) {
     <p class="sub">${T('Añadidos', 'Added')} ${nPlaces(added.length)}${dup ? T(` (${dup} ya los tenías)`, ` (${dup} you already had)`) : ''}.</p>
     ${missing ? `<p>${T(`${missing} no tienen ubicación: salen en la lista y puedes buscarlos al editarlos.`, `${missing} have no location: they show in the list and you can find them when editing.`)}</p>` : ''}
     <p class="hint">${T('Revisa que las ubicaciones encontradas sean las buenas: la búsqueda por nombre a veces se equivoca.', 'Check that the locations found are right: searching by name is sometimes wrong.')}</p>
-    <div class="row" style="margin-top:16px"><button class="btn main" id="gm-ok">${T('Ver la lista', 'See the list')}</button></div>`);
+    <div class="row u-mt-16"><button class="btn main" id="gm-ok">${T('Ver la lista', 'See the list')}</button></div>`);
   $('#gm-ok').onclick = () => {
     closeSheet();
     U.sort = 'recent';

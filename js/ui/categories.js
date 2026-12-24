@@ -19,7 +19,7 @@ function catListHTML() {
   return [{ id: 'all', name: T('Todos los tipos', 'All types'), emoji: '✨', color: '#888' }, ...D.cats]
     .map((c) => {
       const k = n(c.id);
-      return `<li><button data-cat="${esc(c.id)}" class="${catOn(c.id) ? 'on' : ''}${k || c.id === 'all' ? '' : ' zero'}" aria-pressed="${catOn(c.id)}" style="--c:${col(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`;
+      return `<li><button data-cat="${esc(c.id)}" class="${catOn(c.id) ? 'on' : ''}${k || c.id === 'all' ? '' : ' zero'}" aria-pressed="${catOn(c.id)}" data-tint="${col(c.color)}"><span class="e">${esc(emo(c))}</span>${esc(c.name)}<small>${k}</small></button></li>`;
     })
     .join('');
 }
@@ -74,11 +74,11 @@ const RATINGS = [
 ];
 
 const newTypeHTML = () => `<div id="c-box" hidden>
-    <p class="hint" style="margin:14px 0 6px">${T('Toca el emoji para cambiarlo.', 'Tap the emoji to change it.')}</p>
-    <div class="row erow" style="margin-top:0">
+    <p class="hint u-m-0 u-mt-14 u-mb-6">${T('Toca el emoji para cambiarlo.', 'Tap the emoji to change it.')}</p>
+    <div class="row erow u-mt-0">
       <button type="button" class="ebtn" id="c-emo" data-v="📍" aria-label="${T('Elegir emoji', 'Choose emoji')}">📍</button>
       <input id="c-name" placeholder="${T('Nombre del tipo nuevo', 'Name of the new type')}" autocomplete="off">
-      <button type="button" class="btn main" id="c-make" style="flex:none">${T('Crear', 'Create')}</button>
+      <button type="button" class="btn main u-flex-none" id="c-make">${T('Crear', 'Create')}</button>
       <button type="button" class="x" id="c-cancel" aria-label="${T('Cancelar', 'Cancel')}">×</button>
     </div>
   </div>`;
@@ -86,7 +86,7 @@ const newTypeHTML = () => `<div id="c-box" hidden>
 function tagsHTML(tags) {
   const head = `<h3 id="c-more">${T('Etiquetas', 'Tags')} <small>${T('salen los sitios que tienen todas las que marques', 'shows the places that have all the ones you pick')}</small></h3>`;
   if (!tags.length)
-    return `${head}<p class="hint" style="margin:0">${T('Aún no has puesto etiquetas. Añádelas al editar un sitio (terraza, admite perros…).', 'You have not added tags yet. Add them when editing a place (terrace, dog friendly…).')}</p>`;
+    return `${head}<p class="hint u-m-0">${T('Aún no has puesto etiquetas. Añádelas al editar un sitio (terraza, admite perros…).', 'You have not added tags yet. Add them when editing a place (terrace, dog friendly…).')}</p>`;
   return `${head}<div class="chips" id="c-tags">${tags.map((t) => chip(tagOn(t), `data-t="${esc(t)}"`, esc(t))).join('')}</div>`;
 }
 
@@ -96,14 +96,14 @@ const priceAndRatingHTML = () => `<h3>${T('Precio', 'Price')}</h3>
   <div class="tog" id="c-rate">${RATINGS.map(([v, t]) => `<button type="button" data-r="${v}" class="${U.minRate === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 
 const filtersHTML = () => `<h2>${T('Filtros', 'Filters')}</h2>
-  <h3 style="margin-top:8px">${T('Tipos', 'Types')}</h3>
+  <h3 class="u-mt-8">${T('Tipos', 'Types')}</h3>
   <p class="sub">${T('Elige qué tipos de sitios quieres ver. Puedes marcar varios.', 'Choose which types of places to see. You can pick several.')}</p>
   <ul class="clist">${catListHTML()}${addTile}</ul>
   ${newTypeHTML()}
   ${emojiGrid()}
   ${tagsHTML(allTags())}
   ${priceAndRatingHTML()}
-  <div class="row" style="margin-top:16px"><button type="button" class="btn" id="c-clear">${T('Quitar filtros', 'Clear filters')}</button><button type="button" class="btn main" id="c-done"></button></div>`;
+  <div class="row u-mt-16"><button type="button" class="btn" id="c-clear">${T('Quitar filtros', 'Clear filters')}</button><button type="button" class="btn main" id="c-done"></button></div>`;
 
 const press = (b, on) => {
   b.classList.toggle('on', on);

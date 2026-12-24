@@ -10,7 +10,7 @@ import { openWorld } from './world.js';
 function hbars(rows) {
   const max = rows[0].v;
   const row = (r) => {
-    const bar = `<i style="width:${Math.max(2, (r.v / max) * 100)}%;--c:${r.c ? col(r.c) : 'var(--acc)'}"></i>`;
+    const bar = `<i data-width="${Math.max(2, (r.v / max) * 100)}" data-tint="${r.c ? col(r.c) : 'var(--acc)'}"></i>`;
     return `<li title="${esc(r.label)}: ${r.v}"><span class="hl">${r.pre ? esc(r.pre) + ' ' : ''}${esc(r.label)}</span><span class="ht">${bar}</span><b>${r.v}</b></li>`;
   };
   return `<ul class="hb">${rows.map(row).join('')}</ul>`;
@@ -60,7 +60,7 @@ function visitsHTML(been) {
   const short = (m) => m.d.toLocaleDateString(LOC, { month: 'short' }).replace('.', ''),
     full = (m) => m.d.toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
   const column = (m) =>
-    `<div class="vc" title="${esc(full(m))}: ${m.v}"><span class="vv">${m === top && m.v ? m.v : ''}</span><i style="height:${(m.v / max) * 100}%"></i><small>${esc(short(m))}</small></div>`;
+    `<div class="vc" title="${esc(full(m))}: ${m.v}"><span class="vv">${m === top && m.v ? m.v : ''}</span><i data-height="${(m.v / max) * 100}"></i><small>${esc(short(m))}</small></div>`;
   const label = esc(months.map((m) => full(m) + ': ' + m.v).join(', '));
   return `${title}<div class="vb" role="img" aria-label="${label}">${months.map(column).join('')}</div>
     <details class="tbl"><summary>${T('Ver como tabla', 'Show as a table')}</summary><table>${months.map((m) => `<tr><td>${esc(full(m))}</td><td>${m.v}</td></tr>`).join('')}</table></details>`;
@@ -137,7 +137,7 @@ function statsHTML() {
 
 export function openStats() {
   openSheet(`<h2>${T('Tus estadísticas', 'Your stats')}</h2>
-    <button class="btn wide" id="st-world" style="margin-top:8px">🗺️ ${T('Tu mapa recorrido: países y ciudades', 'Your travel map: countries and cities')}</button>
+    <button class="btn wide u-mt-8" id="st-world">🗺️ ${T('Tu mapa recorrido: países y ciudades', 'Your travel map: countries and cities')}</button>
     ${statsHTML()}`);
   $('#st-world').onclick = openWorld;
 }

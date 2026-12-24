@@ -29,7 +29,7 @@ function sharedHTML({ by, places, plan }, fresh) {
   return `<h2>${title}</h2>
     <p class="sub">${fresh.length ? addedAs(by) : T('Ya los tienes todos guardados.', 'You already have them all.')}</p>
     <ul class="shlist">${places.map(placeRow).join('')}</ul>
-    <div class="row" style="margin-top:16px"><button class="btn" id="si-no">${T('Ahora no', 'Not now')}</button>${fresh.length || plan ? `<button class="btn main" id="si-add">${addText}</button>` : ''}</div>`;
+    <div class="row u-mt-16"><button class="btn" id="si-no">${T('Ahora no', 'Not now')}</button>${fresh.length || plan ? `<button class="btn main" id="si-add">${addText}</button>` : ''}</div>`;
 }
 
 // Their stars go in the notes ("★★★★☆ from Ana"): your own rating starts empty.

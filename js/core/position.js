@@ -1,4 +1,6 @@
 /** Where you are (`me`, once the device says so) and distances, in km. */
+import { LOC } from './i18n.js';
+
 export let me = null;
 export const setMe = (p) => {
   me = p;
@@ -12,7 +14,9 @@ export function dist(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 export const dd = (p) => (me && p.lat != null ? dist(me, p) : Infinity);
-export const fmtD = (k) =>
-  k < 1
-    ? Math.round(k * 1000) + ' m'
-    : (k < 10 ? k.toFixed(1) : Math.round(k)).toString().replace('.', ',') + ' km';
+/** A distance for people: metres under 1 km, one decimal under 10 km, in the app's language. */
+export function fmtD(km) {
+  if (km < 1) return Math.round(km * 1000) + ' m';
+  const digits = km < 10 ? 1 : 0;
+  return km.toLocaleString(LOC, { minimumFractionDigits: digits, maximumFractionDigits: digits }) + ' km';
+}

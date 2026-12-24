@@ -37,7 +37,7 @@ export function tagsHTML(p) {
   );
   return `<label for="f-tag">${T('Etiquetas', 'Tags')}</label>
     <div class="tagbox">${chips.join('')}<input id="f-tag" list="f-taglist" placeholder="${tags.length ? T('Otra nueva…', 'Another new one…') : T('Escribe una nueva…', 'Type a new one…')}" autocomplete="off" enterkeyhint="done" maxlength="30"><button type="button" class="btn sm" id="f-tagadd">${T('＋ Añadir', '＋ Add')}</button></div>
-    <p class="hint" style="margin:4px 0 0">${T('Crea las que quieras: escríbela y pulsa «Añadir» o Intro. También puedes tocar una de abajo.', 'Make any you like: type it and tap “Add” or Enter. You can also tap one below.')}</p>
+    <p class="hint u-m-0 u-mt-4">${T('Crea las que quieras: escríbela y pulsa «Añadir» o Intro. También puedes tocar una de abajo.', 'Make any you like: type it and tap “Add” or Enter. You can also tap one below.')}</p>
     <datalist id="f-taglist">${allTags()
       .map((t) => `<option value="${esc(t)}">`)
       .join('')}</datalist>

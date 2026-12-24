@@ -43,7 +43,7 @@ export function openPlans() {
   openSheet(`${planTabs('plans')}<h2>${T('Planes', 'Plans')}</h2>
     <p class="sub">${T('Junta sitios para un día o un viaje y míralos en orden en el mapa.', 'Group places for a day or a trip and see them in order on the map.')}</p>
     ${plans.length ? `<ul class="plist">${plans.map(planRow).join('')}</ul>` : `<p class="hint">${T('Aún no tienes planes. Crea uno y añade sitios desde su ficha, con «Añadir a un plan».', 'You have no plans yet. Create one and add places from their card, with “Add to a plan”.')}</p>`}
-    <div class="row" style="margin-top:14px"><input id="pl-new" placeholder="${T('Nuevo plan (ej. Sábado en Valencia)', 'New plan (e.g. Saturday in Lisbon)')}" autocomplete="off"><button class="btn main" id="pl-add" style="flex:none">${T('Crear', 'Create')}</button></div>`);
+    <div class="row u-mt-14"><input id="pl-new" placeholder="${T('Nuevo plan (ej. Sábado en Valencia)', 'New plan (e.g. Saturday in Lisbon)')}" autocomplete="off"><button class="btn main u-flex-none" id="pl-add">${T('Crear', 'Create')}</button></div>`);
   wireTabs();
   for (const b of $('#sheet').querySelectorAll('[data-plan]')) b.onclick = () => openPlan(b.dataset.plan);
   const add = () => {
@@ -65,7 +65,7 @@ function stopHTML(p, i, stops) {
     prev?.lat != null && p.lat != null
       ? ' · ' + T('a ', '') + fmtD(dist(prev, p)) + T(' del anterior', ' from the previous one')
       : '';
-  return `<li><span class="num" style="--c:${col(c.color)}">${i + 1}</span>
+  return `<li><span class="num" data-tint="${col(c.color)}">${i + 1}</span>
     <button class="pit" data-open="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(emo(c))} ${esc(c.name)}${gap}</small></button>
     <span class="pmv"><button data-up="${i}" aria-label="${T('Subir', 'Move up')}"${i ? '' : ' disabled'}>↑</button><button data-down="${i}" aria-label="${T('Bajar', 'Move down')}"${i < stops.length - 1 ? '' : ' disabled'}>↓</button><button data-rm="${i}" aria-label="${T('Quitar del plan', 'Remove from plan')}">×</button></span></li>`;
 }
@@ -82,9 +82,9 @@ function planActionsHTML(l, stops) {
 
 const planHTML = (l, stops) => `<button class="back" id="pl-back">‹ ${T('Planes', 'Plans')}</button>
   <input class="ptitle" id="pl-name" value="${esc(l.name)}" aria-label="${T('Nombre del plan', 'Plan name')}">
-  <div class="row" style="margin-top:4px;align-items:center"><label for="pl-date" style="margin:0;flex:none">${T('Fecha', 'Date')}</label><input id="pl-date" type="date" value="${esc(l.date)}"></div>
+  <div class="row u-mt-4 u-items-center"><label for="pl-date" class="u-m-0 u-flex-none">${T('Fecha', 'Date')}</label><input id="pl-date" type="date" value="${esc(l.date)}"></div>
   ${stops.length ? `<ol class="pitems">${stops.map(stopHTML).join('')}</ol>${planActionsHTML(l, stops)}` : `<p class="hint">${T('Este plan está vacío. Abre un sitio y toca «Añadir a un plan».', 'This plan is empty. Open a place and tap “Add to a plan”.')}</p>`}
-  <button class="btn danger" id="pl-del" style="width:100%;margin-top:6px">${T('Borrar plan', 'Delete plan')}</button>`;
+  <button class="btn danger u-w-full u-mt-6" id="pl-del">${T('Borrar plan', 'Delete plan')}</button>`;
 
 /** Saves a change to plan `l` and draws it again where it was. */
 function redrawPlan(l) {
@@ -177,8 +177,8 @@ export function openPlanPick(pid) {
     `<label><input type="checkbox" data-pl="${esc(l.id)}"${l.items.includes(pid) ? ' checked' : ''}> ${esc(l.name)}${l.date ? ` <small>${esc(fmtDay(l.date))}</small>` : ''}</label>`;
   openSheet(`<h2>${T('Añadir a un plan', 'Add to a plan')}</h2><p class="sub">${esc(p.name)}</p>
     ${D.plans.length ? `<div class="checks col">${D.plans.map(check).join('')}</div>` : ''}
-    <div class="row" style="margin-top:14px"><input id="pp-new" placeholder="${T('Nuevo plan', 'New plan')}" autocomplete="off"><button class="btn" id="pp-add" style="flex:none">${T('Crear', 'Create')}</button></div>
-    <div class="row" style="margin-top:16px"><button class="btn main" id="pp-done">${T('Listo', 'Done')}</button></div>`);
+    <div class="row u-mt-14"><input id="pp-new" placeholder="${T('Nuevo plan', 'New plan')}" autocomplete="off"><button class="btn u-flex-none" id="pp-add">${T('Crear', 'Create')}</button></div>
+    <div class="row u-mt-16"><button class="btn main" id="pp-done">${T('Listo', 'Done')}</button></div>`);
   for (const box of $('#sheet').querySelectorAll('[data-pl]'))
     box.onchange = () => {
       const l = plan(box.dataset.pl);

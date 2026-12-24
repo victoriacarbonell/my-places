@@ -74,9 +74,9 @@ function choicesHTML(o) {
     <h3>${T('Distancia', 'Distance')}</h3>${toggle('pk-dist', DISTANCES, o.dist)}
     <h3>${T('Precio máximo', 'Maximum price')}</h3>${toggle('pk-price', PRICES, o.price)}
     ${tagsHTML(o)}
-    <div class="checks" style="margin-top:14px"><label><input type="checkbox" id="pk-open"${o.open ? ' checked' : ''}> ${T('Descartar los que estén cerrados ahora', 'Skip the ones that are closed now')}</label></div>
+    <div class="checks u-mt-14"><label><input type="checkbox" id="pk-open"${o.open ? ' checked' : ''}> ${T('Descartar los que estén cerrados ahora', 'Skip the ones that are closed now')}</label></div>
     <p class="hint">${T('Los sitios sin precio o sin horario también cuentan.', 'Places with no price or no opening hours also count.')}</p>
-    <div class="row" style="margin-top:12px"><button type="button" class="btn main" id="pk-go"${n ? '' : ' disabled'}>🎲 ${n ? T('Elegir entre ', 'Choose from ') + nPlaces(n) : T('Ningún sitio encaja', 'Nothing fits')}</button></div></div>`;
+    <div class="row u-mt-12"><button type="button" class="btn main" id="pk-go"${n ? '' : ' disabled'}>🎲 ${n ? T('Elegir entre ', 'Choose from ') + nPlaces(n) : T('Ningún sitio encaja', 'Nothing fits')}</button></div></div>`;
 }
 
 /** Calls `choose(button)` for the buttons inside `q` that have `attr`, then draws the choices again. */
@@ -139,7 +139,7 @@ function pickedHTML(p, poolSize) {
   const tags = tagsOf(p).map((t) => `<span class="chip">${esc(t)}</span>`);
   return `<p class="pkhead">🎲 ${T('Hoy toca…', 'Today it is…')}</p>
     ${hero(c, coverURL(p))}
-    <span class="badge" style="--c:${col(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
+    <span class="badge" data-tint="${col(c.color)}">${esc(emo(c))} ${esc(c.name)}</span>
     <h2>${esc(p.name)}</h2>
     <p class="sub">${facts.map(esc).join(' · ')}${open}</p>
     ${evHTML(p, true)}
@@ -147,7 +147,7 @@ function pickedHTML(p, poolSize) {
     ${p.dishes ? `<div class="notes dish"><b>${T('🍴 Qué pedir', '🍴 What to order')}</b>\n${esc(p.dishes)}</div>` : ''}
     ${p.who ? `<p class="hint">${T('👤 Te lo recomendó ', '👤 Recommended by ')}<b>${esc(p.who)}</b></p>` : ''}
     <div class="acts"><a href="#" id="pk-more">${T('Ver ficha', 'Details')}</a><a href="#" id="pk-again">🎲 ${T('Otro', 'Another')}</a><a class="main ${dir ? '' : 'off'}" href="${esc(dir || '#')}" target="_blank" rel="noopener">${T('Cómo llegar', 'Directions')}</a></div>
-    <p class="hint" style="text-align:center">${poolSize > 1 ? T(`Elegido entre ${poolSize} sitios.`, `Chosen from ${poolSize} places.`) : T('Es el único que encaja.', 'It is the only one that fits.')} <a href="#" id="pk-back">${T('Cambiar lo que me apetece', 'Change what I fancy')}</a></p>`;
+    <p class="hint u-center">${poolSize > 1 ? T(`Elegido entre ${poolSize} sitios.`, `Chosen from ${poolSize} places.`) : T('Es el único que encaja.', 'It is the only one that fits.')} <a href="#" id="pk-back">${T('Cambiar lo que me apetece', 'Change what I fancy')}</a></p>`;
 }
 
 // Shows one place of the pool; "Otro" does not repeat a place until all have come up.

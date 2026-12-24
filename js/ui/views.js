@@ -40,7 +40,7 @@ export const card = (p) => {
   const c = cat(p.cat),
     d = dd(p),
     where = p.city || p.region || p.country;
-  return `<li><button class="card" data-id="${esc(p.id)}">${coverURL(p) ? `<img class="thumb" src="${esc(coverURL(p))}" alt="">` : `<span class="emo" style="--c:${col(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${p.price ? ' · ' + priceTxt(p.price) : ''}${where ? ' · ' + esc(where) : ''}${d < Infinity ? ' · ' + fmtD(d) : ''}${((o) => (o ? ` · <span class="oh ${o.open ? 'on' : ''}">${o.open ? T('Abierto', 'Open') : T('Cerrado', 'Closed')}</span>` : ''))(openState(p))}</small>${evHTML(p)}${p.notes ? `<em>${esc(p.notes)}</em>` : ''}${
+  return `<li><button class="card" data-id="${esc(p.id)}">${coverURL(p) ? `<img class="thumb" src="${esc(coverURL(p))}" alt="">` : `<span class="emo" data-tint="${col(c.color)}">${esc(emo(c))}</span>`}<span class="ct"><b>${esc(p.name)}</b><small>${esc(c.name)}${p.price ? ' · ' + priceTxt(p.price) : ''}${where ? ' · ' + esc(where) : ''}${d < Infinity ? ' · ' + fmtD(d) : ''}${((o) => (o ? ` · <span class="oh ${o.open ? 'on' : ''}">${o.open ? T('Abierto', 'Open') : T('Cerrado', 'Closed')}</span>` : ''))(openState(p))}</small>${evHTML(p)}${p.notes ? `<em>${esc(p.notes)}</em>` : ''}${
     tagsOf(p).length
       ? `<span class="ctags">${tagsOf(p)
           .slice(0, 4)

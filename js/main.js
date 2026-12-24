@@ -20,6 +20,7 @@ import { wireSidebar } from './ui/categories.js';
 import { translateStatic } from './ui/english.js';
 import { openForm, openNewPlace } from './ui/form.js';
 import { wireTakeoutFile } from './ui/google-import.js';
+import { watchPaint } from './ui/html.js';
 import { handleIncoming, wireIncoming } from './ui/incoming.js';
 import { bootLocation, locate } from './ui/location.js';
 import { endPick, fitAll, map } from './ui/map.js';
@@ -88,6 +89,7 @@ function wire() {
 }
 
 document.documentElement.lang = LANG;
+watchPaint();
 applyTheme();
 translateStatic();
 wire();

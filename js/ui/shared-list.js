@@ -19,9 +19,9 @@ function manageHTML(l, members) {
     .filter((x) => x.user_id !== l.owner)
     .map(
       (x) =>
-        `<div class="mng"><span style="flex:1">${memberName(x)}</span><button class="btn" data-kick="${esc(x.user_id)}" style="flex:none">${T('Quitar', 'Remove')}</button></div>`,
+        `<div class="mng"><span class="u-grow">${memberName(x)}</span><button class="btn u-flex-none" data-kick="${esc(x.user_id)}">${T('Quitar', 'Remove')}</button></div>`,
     );
-  return `<details class="tbl" style="margin-top:16px"><summary>${T('Gestionar la lista', 'Manage the list')}</summary>
+  return `<details class="tbl u-mt-16"><summary>${T('Gestionar la lista', 'Manage the list')}</summary>
     ${others.join('')}
     <button class="btn wide" id="sl-code">${T('Crear un enlace de invitación nuevo', 'Make a new invite link')}</button><p class="hint">${T('El enlace anterior dejará de funcionar. Quien ya está dentro sigue dentro.', 'The old link will stop working. People already in stay in.')}</p>
     <button class="btn danger wide" id="sl-del">${T('Borrar la lista para todos', 'Delete the list for everyone')}</button></details>`;
@@ -45,7 +45,7 @@ function listHTML(l) {
       <a href="#" id="sl-map" class="${places.some((p) => p.lat != null) ? '' : 'off'}">${T('Ver en el mapa', 'See on map')}</a>
       <a href="#" id="sl-addp">${T('Añadir sitios', 'Add places')}</a></div>
     ${places.length ? `<ul class="cards" id="sl-list">${places.map(sharedCard).join('')}</ul>` : `<p class="hint">${T('La lista está vacía. Añade sitios tuyos o invita a alguien para que añada los suyos.', 'The list is empty. Add some of your places or invite someone to add theirs.')}</p>`}
-    ${own ? manageHTML(l, members) : `<button class="btn danger wide" id="sl-leave" style="margin-top:16px">${T('Salir de la lista', 'Leave the list')}</button>`}</div>`;
+    ${own ? manageHTML(l, members) : `<button class="btn danger wide u-mt-16" id="sl-leave">${T('Salir de la lista', 'Leave the list')}</button>`}</div>`;
 }
 
 function invite(l) {

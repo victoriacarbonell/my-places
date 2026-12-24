@@ -24,8 +24,8 @@ async function signInWithGoogle() {
 }
 
 const newAccountHTML =
-  () => `<p class="hint" style="margin:6px 0 0">${T(`Al menos ${MIN_NEW_PASS} caracteres; mejor tres o cuatro palabras que solo tú relaciones («gato-tejado-lunes-azul»). Usuario: letras, números, punto, guion o guion bajo.`, `At least ${MIN_NEW_PASS} characters; better three or four words only you would connect (“cat-roof-monday-blue”). Username: letters, numbers, dot, dash or underscore.`)}</p>
-    <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="lg-ack"> ${T('La he apuntado: si la olvido, no se puede recuperar (no hay correo).', 'I have written it down: if I forget it, it cannot be recovered (there is no email).')}</label></div>`;
+  () => `<p class="hint u-m-0 u-mt-6">${T(`Al menos ${MIN_NEW_PASS} caracteres; mejor tres o cuatro palabras que solo tú relaciones («gato-tejado-lunes-azul»). Usuario: letras, números, punto, guion o guion bajo.`, `At least ${MIN_NEW_PASS} characters; better three or four words only you would connect (“cat-roof-monday-blue”). Username: letters, numbers, dot, dash or underscore.`)}</p>
+    <div class="checks u-mt-10"><label><input type="checkbox" id="lg-ack"> ${T('La he apuntado: si la olvido, no se puede recuperar (no hay correo).', 'I have written it down: if I forget it, it cannot be recovered (there is no email).')}</label></div>`;
 
 const submitText = (up) => (up ? T('Crear cuenta', 'Create account') : T('Entrar', 'Sign in'));
 
@@ -42,8 +42,8 @@ function formHTML(up) {
 
 export function loginHTML() {
   const up = U.lgMode === 'up';
-  return `<div id="lg-box"><button class="btn main" id="lg-google" style="width:100%">${T('Continuar con Google', 'Continue with Google')}</button>
-    ${GOOGLE_TESTING ? `<p class="hint" style="margin:6px 0 0">${T('Con Google solo pueden entrar las cuentas que haya autorizado quien gestiona la app. Si no te deja, pídeselo o crea una cuenta con usuario y contraseña.', 'With Google, only the accounts allowed by whoever runs the app can sign in. If it does not let you in, ask them, or create an account with a username and password.')}</p>` : ''}
+  return `<div id="lg-box"><button class="btn main u-w-full" id="lg-google">${T('Continuar con Google', 'Continue with Google')}</button>
+    ${GOOGLE_TESTING ? `<p class="hint u-m-0 u-mt-6">${T('Con Google solo pueden entrar las cuentas que haya autorizado quien gestiona la app. Si no te deja, pídeselo o crea una cuenta con usuario y contraseña.', 'With Google, only the accounts allowed by whoever runs the app can sign in. If it does not let you in, ask them, or create an account with a username and password.')}</p>` : ''}
     <p class="orline"><span>${T('o con usuario y contraseña', 'or with a username and password')}</span></p>
     <div class="tog"><button type="button" data-lg="in" class="${up ? '' : 'on'}" aria-pressed="${!up}">${T('Entrar', 'Sign in')}</button><button type="button" data-lg="up" class="${up ? 'on' : ''}" aria-pressed="${up}">${T('Crear cuenta', 'Create account')}</button></div>
     ${formHTML(up)}

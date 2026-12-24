@@ -120,7 +120,7 @@ const pin = (p, html, open) =>
     .addTo(layer);
 
 const sharedPin = (sp) =>
-  pin(sp, `<div class="pin" style="--c:${col(sp.color)}"><span>${esc(sp.emoji || '📍')}</span></div>`, () =>
+  pin(sp, `<div class="pin" data-tint="${col(sp.color)}"><span>${esc(sp.emoji || '📍')}</span></div>`, () =>
     openSPlace(U.slist, sp.id),
   );
 
@@ -128,7 +128,7 @@ function placePin(p, i, numbered) {
   const c = cat(p.cat);
   const cls = ['pin', p.status === 'been' && 'been', numbered && 'num'].filter(Boolean).join(' ');
   const label = numbered ? i + 1 : esc(emo(c));
-  return pin(p, `<div class="${cls}" style="--c:${col(c.color)}"><span>${label}</span></div>`, () =>
+  return pin(p, `<div class="${cls}" data-tint="${col(c.color)}"><span>${label}</span></div>`, () =>
     openDetail(p.id),
   );
 }

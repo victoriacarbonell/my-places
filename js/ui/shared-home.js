@@ -45,7 +45,7 @@ function listsHTML(lists, fresh) {
     head() +
     `<p class="sub">${T('Tus amigos y tú añadís sitios a la misma lista. Solo la ve quien tenga el enlace de invitación.', 'You and your friends add places to the same list. Only people with the invite link can see it.')}</p>
     ${lists.length ? `<ul class="plist">${lists.map(listRow).join('')}</ul>` : `<p class="hint">${none}</p>`}
-    <div class="row" style="margin-top:14px"><input id="sl-new" placeholder="${T('Nueva lista (ej. Cenas con las amigas)', 'New list (e.g. Dinners with friends)')}" autocomplete="off" maxlength="80"><button class="btn main" id="sl-add" style="flex:none">${T('Crear', 'Create')}</button></div></div>`
+    <div class="row u-mt-14"><input id="sl-new" placeholder="${T('Nueva lista (ej. Cenas con las amigas)', 'New list (e.g. Dinners with friends)')}" autocomplete="off" maxlength="80"><button class="btn main u-flex-none" id="sl-add">${T('Crear', 'Create')}</button></div></div>`
   );
 }
 

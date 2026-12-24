@@ -33,9 +33,9 @@ const shareHTML = (
     <p class="sub">${introText(n, planName)}</p>
     <label for="sh-name">${T('Tu nombre', 'Your name')}</label>
     <input id="sh-name" value="${esc(U.myName || '')}" placeholder="${T('Para que sepan quién se los recomienda', 'So they know who is recommending them')}" autocomplete="name">
-    <div class="checks" style="margin-top:12px"><label><input type="checkbox" id="sh-notes"> ${T('Incluir mis notas y qué pedir', 'Include my notes and what to order')}</label><label><input type="checkbox" id="sh-rate"> ${T('Incluir mis estrellas', 'Include my stars')}</label></div>
+    <div class="checks u-mt-12"><label><input type="checkbox" id="sh-notes"> ${T('Incluir mis notas y qué pedir', 'Include my notes and what to order')}</label><label><input type="checkbox" id="sh-rate"> ${T('Incluir mis estrellas', 'Include my stars')}</label></div>
     <p class="hint">${T('No se comparten tus fotos, ni quién te los recomendó, ni nada de tu cuenta.', 'Your photos, who recommended them to you and your account are not shared.')}</p>
-    <div class="row" style="margin-top:16px"><button class="btn main" id="sh-go">${T('Compartir enlace', 'Share link')}</button></div>`;
+    <div class="row u-mt-16"><button class="btn main" id="sh-go">${T('Compartir enlace', 'Share link')}</button></div>`;
 
 // The title of the share (and of the message, in apps that use it).
 function shareTitle(by, planName, n) {

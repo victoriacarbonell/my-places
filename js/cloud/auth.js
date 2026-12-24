@@ -38,9 +38,9 @@ function ago(t) {
 }
 export function accountHTML() {
   if (!sb)
-    return `<p class="hint" style="margin:0">${T('La sincronización en la nube no está configurada en esta copia de la app.', 'Cloud sync is not set up in this copy of the app.')}</p>`;
+    return `<p class="hint u-m-0">${T('La sincronización en la nube no está configurada en esta copia de la app.', 'Cloud sync is not set up in this copy of the app.')}</p>`;
   if (!session)
-    return `<p class="hint" style="margin:0 0 8px">${T('Inicia sesión para guardar tus sitios en la nube: no se pierden si borras el navegador y los tienes en todos tus dispositivos.', 'Sign in to keep your places in the cloud: they are not lost if you clear the browser, and you have them on all your devices.')}</p>
+    return `<p class="hint u-m-0 u-mb-8">${T('Inicia sesión para guardar tus sitios en la nube: no se pierden si borras el navegador y los tienes en todos tus dispositivos.', 'Sign in to keep your places in the cloud: they are not lost if you clear the browser, and you have them on all your devices.')}</p>
     ${loginHTML()}`;
   const u = session.user,
     un = userOf(u),

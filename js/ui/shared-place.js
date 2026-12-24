@@ -23,7 +23,7 @@ export function sharedCard(sp) {
   const saved = mineOf(sp)
     ? `<span class="rt"><span class="st been">${T('Lo tienes', 'Saved')}</span></span>`
     : '';
-  return `<li><button class="card" data-sp="${esc(sp.id)}"><span class="emo" style="--c:${col(sp.color)}">${esc(sp.emoji || '📍')}</span><span class="ct"><b>${esc(sp.name)}</b><small>${facts}</small><em>${T('Lo añadió ', 'Added by ')}${addedBy(sp)}</em></span>${saved}</button></li>`;
+  return `<li><button class="card" data-sp="${esc(sp.id)}"><span class="emo" data-tint="${col(sp.color)}">${esc(sp.emoji || '📍')}</span><span class="ct"><b>${esc(sp.name)}</b><small>${facts}</small><em>${T('Lo añadió ', 'Added by ')}${addedBy(sp)}</em></span>${saved}</button></li>`;
 }
 
 function tagsHTML(sp) {
@@ -44,7 +44,7 @@ function placeHTML(l, sp, canRemove) {
     [sp.address, sp.city, sp.country].filter(Boolean).join(' · ') || T('Sin dirección', 'No address');
   return `<button class="back" id="ss-back">‹ ${esc(l.name)}</button>
     ${hero({ color: sp.color || '#94a3b8', emoji: sp.emoji || '📍' }, null)}
-    <span class="badge" style="--c:${col(sp.color)}">${esc(sp.emoji || '📍')} ${esc(sp.cat_name || '')}</span>
+    <span class="badge" data-tint="${col(sp.color)}">${esc(sp.emoji || '📍')} ${esc(sp.cat_name || '')}</span>
     <h2>${esc(sp.name)}</h2>
     <p class="sub">${esc(where)}</p>
     ${tagsHTML(sp)}

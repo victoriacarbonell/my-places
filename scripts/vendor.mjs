@@ -71,6 +71,8 @@ const FILES = {
     ['dist/umd/supabase.js', 'supabase/supabase.js'],
     ['LICENSE', 'supabase/LICENSE'],
   ],
+  // Its shadow DOM stylesheet is allowed by its SHA-256 in vercel.json (style-src-elem): a new
+  // version needs the new hash there (the CSP test in tests/e2e/security.spec.js fails until then).
   'emoji-picker-element@1.29.1': [
     ['picker.js', 'emoji-picker/picker.js'],
     ['database.js', 'emoji-picker/database.js'],

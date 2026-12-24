@@ -152,7 +152,7 @@ function openLocSheet(blocked) {
     <h2>${blocked ? T('La ubicación está bloqueada', 'Location is blocked') : T('¿Activamos tu ubicación?', 'Turn on your location?')}</h2>
     <p class="sub">${T('Sirve para abrir el mapa donde estás, ver a qué distancia tienes cada sitio y encontrar tus pendientes cerca. No se guarda ni se envía a ningún sitio.', 'It is used to open the map where you are, show how far each place is and find places to visit nearby. It is not stored or sent anywhere.')}</p>
     ${blocked ? `<p>${T('El navegador no deja que una web vuelva a pedir el permiso, así que tienes que activarlo tú:', 'The browser does not let a web page ask again, so you need to turn it on yourself:')}</p>${unblockSteps()}` : ''}
-    <div class="row" style="margin-top:16px"><button class="btn" id="loc-no">${T('Ahora no', 'Not now')}</button><button class="btn main" id="loc-yes">${blocked ? T('Ya lo he activado', 'I have turned it on') : T('Activar ubicación', 'Turn on location')}</button></div></div>`);
+    <div class="row u-mt-16"><button class="btn" id="loc-no">${T('Ahora no', 'Not now')}</button><button class="btn main" id="loc-yes">${blocked ? T('Ya lo he activado', 'I have turned it on') : T('Activar ubicación', 'Turn on location')}</button></div></div>`);
   $('#loc-no').onclick = () => {
     U.locAsk = Date.now();
     saveUI();

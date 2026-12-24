@@ -18,7 +18,7 @@ export const typesHTML = () => `<div>${D.cats.map(typeRow).join('')}</div>
   <div class="row erow">
     <button class="ebtn" id="s-newe" data-v="📍" aria-label="${T('Elegir emoji', 'Choose emoji')}">📍</button>
     <input id="s-newc" placeholder="${T('Nuevo tipo (ej. Floristerías)', 'New type (e.g. Florists)')}">
-    <button class="btn" id="s-addc" style="flex:none">${T('Añadir', 'Add')}</button>
+    <button class="btn u-flex-none" id="s-addc">${T('Añadir', 'Add')}</button>
   </div>`;
 
 const changed = () => {
