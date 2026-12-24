@@ -1772,7 +1772,9 @@ function openShared(fresh){
     const id=crypto.randomUUID();
     if(await slDo(sb.from('shared_lists').insert({id,name:v.slice(0,80),emoji:'👯',code:newCode()}),T('No se ha podido crear la lista. ¿Tienes conexión?','Could not create the list. Are you online?')))openSList(id)};
   $('#sl-add').onclick=add;$('#sl-new').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});
-  if(!fresh)refreshShared().then(()=>{if(onSheet('sl-home'))openShared(true)}).catch(()=>{if(onSheet('sl-home')){if(!ls.length)openShared(true);toast(T('Sin conexión: te enseño la última copia guardada','Offline: showing the last saved copy'))}});
+  // Redrawn when the lists arrive: keep what was being typed as the new list's name.
+  const redraw=()=>{const i=$('#sl-new'),v=i.value,f=document.activeElement===i;openShared(true);const n=$('#sl-new');n.value=v;if(f)n.focus()};
+  if(!fresh)refreshShared().then(()=>{if(onSheet('sl-home'))redraw()}).catch(()=>{if(onSheet('sl-home')){if(!ls.length)redraw();toast(T('Sin conexión: te enseño la última copia guardada','Offline: showing the last saved copy'))}});
 }
 const spCard=sp=>{const d=me&&sp.lat!=null?dist(me,sp):Infinity,mine=D.places.some(x=>sameName(x.name,sp.name)&&(x.lat==null||sp.lat==null||dist(x,sp)<.3));
   return `<li><button class="card" data-sp="${esc(sp.id)}"><span class="emo" style="--c:${col(sp.color)}">${esc(sp.emoji||'📍')}</span><span class="ct"><b>${esc(sp.name)}</b><small>${esc([sp.cat_name,priceTxt(sp.price),sp.city].filter(Boolean).join(' · '))}${d<Infinity?' · '+fmtD(d):''}</small><em>${T('Lo añadió ','Added by ')}${esc(sp.by_name||T('alguien','someone'))}</em></span>${mine?`<span class="rt"><span class="st been">${T('Lo tienes','Saved')}</span></span>`:''}</button></li>`};

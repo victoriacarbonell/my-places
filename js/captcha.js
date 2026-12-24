@@ -17,19 +17,69 @@
   /** Loads Cloudflare's script once. */
   function loadTurnstile() {
     if (window.turnstile) return Promise.resolve(window.turnstile);
-    loading = loading || new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = SCRIPT;
-      script.async = true;
-      script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('no turnstile')));
-      script.onerror = () => {
-        loading = null; // try again next time, for example once there is connection
-        script.remove();
-        reject(new Error('turnstile did not load'));
-      };
-      document.head.append(script);
-    });
+    loading =
+      loading ||
+      new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = SCRIPT;
+        script.async = true;
+        script.onload = () =>
+          window.turnstile ? resolve(window.turnstile) : reject(new Error('no turnstile'));
+        script.onerror = () => {
+          loading = null; // try again next time, for example once there is connection
+          script.remove();
+          reject(new Error('turnstile did not load'));
+        };
+        document.head.append(script);
+      });
     return loading;
+  }
+
+  /** Wakes everyone waiting for an answer, with the answer or with the failure. */
+  function settle(state) {
+    for (const { resolve, reject } of state.waiting) {
+      if (state.failed) reject(new Error('captcha failed'));
+      else resolve(state.answer);
+    }
+    state.waiting = [];
+  }
+
+  /** Draws Cloudflare's check in the box; its callbacks keep `state` up to date. */
+  function render(turnstile, box, options, state) {
+    if (!box.isConnected) return;
+    state.widget = turnstile.render(box, {
+      sitekey: options.siteKey,
+      language: options.language || 'auto',
+      theme: 'auto',
+      size: 'flexible',
+      appearance: 'interaction-only',
+      callback: (token) => {
+        Object.assign(state, { answer: token, failed: false });
+        settle(state);
+      },
+      'expired-callback': () => {
+        state.answer = '';
+      },
+      'error-callback': () => {
+        Object.assign(state, { answer: '', failed: true });
+        settle(state);
+        return true; // handled here: Cloudflare need not log it
+      },
+    });
+  }
+
+  /** A promise for the next answer, rejected after WAIT_MS. */
+  function nextAnswer(state) {
+    state.failed = false;
+    return new Promise((resolve, reject) => {
+      const entry = { resolve, reject };
+      state.waiting.push(entry);
+      setTimeout(() => {
+        if (!state.waiting.includes(entry)) return;
+        state.waiting = state.waiting.filter((w) => w !== entry);
+        reject(new Error('captcha timed out'));
+      }, WAIT_MS);
+    });
   }
 
   /**
@@ -43,49 +93,23 @@
   window.mountCaptcha = function (box, siteKey, language) {
     if (!siteKey || !box) return { token: async () => '', reset() {} };
     box.replaceChildren();
-    let answer = '';
-    let failed = false;
-    let waiting = [];
-    let widget = null;
-    const settle = () => {
-      for (const { resolve, reject } of waiting) failed ? reject(new Error('captcha failed')) : resolve(answer);
-      waiting = [];
-    };
-    const start = () => loadTurnstile().then((turnstile) => {
-      if (!box.isConnected) return turnstile;
-      widget = turnstile.render(box, {
-        sitekey: siteKey,
-        language: language || 'auto',
-        theme: 'auto',
-        size: 'flexible',
-        appearance: 'interaction-only',
-        callback: (token) => { answer = token; failed = false; settle(); },
-        'expired-callback': () => { answer = ''; },
-        'error-callback': () => { answer = ''; failed = true; settle(); return true; },
+    const state = { answer: '', failed: false, waiting: [], widget: null };
+    const start = () =>
+      loadTurnstile().then((turnstile) => {
+        render(turnstile, box, { siteKey, language }, state);
+        return turnstile;
       });
-      return turnstile;
-    });
     let ready = start();
     ready.catch(() => {});
     return {
       async token() {
         // If Cloudflare could not be reached (no signal), pressing again tries once more.
         await ready.catch(() => (ready = start()));
-        if (answer) return answer;
-        failed = false;
-        return new Promise((resolve, reject) => {
-          const entry = { resolve, reject };
-          waiting.push(entry);
-          setTimeout(() => {
-            if (!waiting.includes(entry)) return;
-            waiting = waiting.filter((w) => w !== entry);
-            reject(new Error('captcha timed out'));
-          }, WAIT_MS);
-        });
+        return state.answer || nextAnswer(state);
       },
       reset() {
-        answer = '';
-        ready.then((turnstile) => widget !== null && turnstile.reset(widget)).catch(() => {});
+        state.answer = '';
+        ready.then((turnstile) => state.widget !== null && turnstile.reset(state.widget)).catch(() => {});
       },
     };
   };

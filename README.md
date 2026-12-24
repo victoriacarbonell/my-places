@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://my-places.vercel.app"><img src="https://img.shields.io/badge/live%20demo-Vercel-000000" alt="Live demo on Vercel"></a>
+  <a href="https://github.com/victoriacarbonell/my-places/actions/workflows/ci.yml"><img src="https://github.com/victoriacarbonell/my-places/actions/workflows/ci.yml/badge.svg" alt="CI: lint and tests"></a>
   <img src="https://img.shields.io/badge/PWA-offline-E84C88" alt="Installable PWA that works offline">
   <img src="https://img.shields.io/badge/vanilla%20JS-no%20framework-F7DF1E" alt="Vanilla JavaScript, no framework">
   <img src="https://img.shields.io/badge/Supabase-RLS-3ECF8E" alt="Supabase with Row Level Security">
@@ -18,12 +19,12 @@ Recommendations come from everywhere: a friend's message, a reel, a Google Maps 
 
 > The interface is in Spanish and English (it follows the device language). The code, comments and docs are in English.
 
-| Your places | Place card | “Where shall we go today?” | Chosen for you | Filters |
-|---|---|---|---|---|
+| Your places                                                                                       | Place card                                                                                               | “Where shall we go today?”                                                                                           | Chosen for you                                                                     | Filters                                                                  |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | ![List of places with price, distance, tags and whether they are open](docs/screenshots/list.png) | ![Place card with rating, visit diary, who recommended it and what to order](docs/screenshots/place.png) | ![Random picker options: places to visit or favourites, type, distance, price and tags](docs/screenshots/picker.png) | ![The place the picker chose, with directions](docs/screenshots/picker-result.png) | ![Filters by type, tags, price and rating](docs/screenshots/filters.png) |
 
-| Travel map | Stats | Plans and shared lists | New place | Dark theme | Sign-in |
-|---|---|---|---|---|---|
+| Travel map                                                                        | Stats                                                                              | Plans and shared lists                                          | New place                                                                              | Dark theme                                                          | Sign-in                                                                              |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | ![World map of the countries and cities visited](docs/screenshots/travel-map.png) | ![Stats: places, visits per month and favourite types](docs/screenshots/stats.png) | ![Plans, with the shared lists tab](docs/screenshots/plans.png) | ![New place form that fills itself from a pasted link](docs/screenshots/new-place.png) | ![List of places in the dark theme](docs/screenshots/list-dark.png) | ![Sign-in with Google or a username and password](docs/screenshots/sign-in-dark.png) |
 
 <sub>Screenshots use made-up sample places and people.</sub>
@@ -128,11 +129,27 @@ vendor/               Third-party libraries and fonts, each with its licence (wr
 scripts/build.mjs     Build for Vercel: copies the app to dist/ and writes js/config.js from the environment
 scripts/vendor.mjs    Copies the libraries into vendor/ from npm, checking pinned hashes
 vercel.json           Vercel settings: build command, output folder and security headers
+tests/e2e/            End-to-end tests (Playwright), one file per area of the app
+tests/db/             Row Level Security tests, run on a fresh Postgres with the real schema
+tests/support/        Test helpers: a server with Vercel's headers, a fake Supabase Auth, fixtures
+.github/workflows/    CI: lint, formatting and every test on each push and pull request
 ```
 
 ## Running it
 
-Serve the folder with any static server (`python3 -m http.server`) and open it on `localhost`. Without configuration the app runs in local-only mode, with everything stored on the device.
+Serve the folder with any static server and open it on `localhost`, for example `npm run serve` (which also sends the security headers of `vercel.json`). The app has no runtime dependencies and no build step: without configuration it runs in local-only mode, with everything stored on the device.
+
+## Development
+
+```bash
+npm install          # development tools only: the app itself has no dependencies
+npm run lint         # ESLint, Stylelint and html-validate
+npm run format       # Prettier
+npm test             # end-to-end tests in Chromium (npx playwright install chromium, once)
+npm run test:db      # Row Level Security tests (needs psql and a Postgres; PG* variables say where)
+```
+
+The tests cover saving and editing places, filters, plans, sharing, imports and backups, the offline app, the build, the Content Security Policy (every test fails on a violation) and hostile input. The account and sync tests also need PostgREST on the test database (`POSTGREST_URL`); without it they are skipped. [The CI workflow](.github/workflows/ci.yml) runs everything against a real Postgres and PostgREST.
 
 ## Deployment
 

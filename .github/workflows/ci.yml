@@ -1,0 +1,85 @@
+# Checks every push and pull request: code style, the database's security rules and the app
+# end to end in a real browser, against a real Postgres and PostgREST with supabase/schema.sql.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      POSTGREST_URL: http://localhost:3000
+      # Only for this throwaway test database.
+      PGRST_JWT_SECRET: test-secret-test-secret-test-secret-1234
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Database security rules
+        run: npm run test:db
+
+      - name: Start PostgREST
+        env:
+          PGRST_DB_URI: postgres://authenticator:authenticator@localhost:5432/mis_sitios_test
+          PGRST_DB_SCHEMAS: public
+          PGRST_DB_ANON_ROLE: anon
+          PGRST_DB_MAX_ROWS: 1000
+          PGRST_SERVER_PORT: 3000
+        run: |
+          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v12.2.3/postgrest-v12.2.3-linux-static-x64.tar.xz | tar -xJ
+          ./postgrest > postgrest.log 2>&1 &
+          for i in $(seq 30); do curl -s -o /dev/null http://localhost:3000/ && exit 0; sleep 1; done
+          cat postgrest.log; exit 1
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm test
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7

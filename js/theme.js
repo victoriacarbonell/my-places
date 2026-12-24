@@ -4,4 +4,9 @@
  * Copyright (c) 2026 Victoria Carbonell Sánchez.
  * Licensed under the PolyForm Strict License 1.0.0. See LICENSE.
  */
-try{const t=JSON.parse(localStorage.getItem("mis-sitios-ui-v1")||"{}").theme;if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}
+try {
+  const theme = JSON.parse(localStorage.getItem('mis-sitios-ui-v1') || '{}').theme;
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+} catch {
+  // Unreadable settings: keep the theme that follows the device.
+}

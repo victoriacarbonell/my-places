@@ -14,5 +14,5 @@
 window.MIS_SITIOS_CONFIG = {
   supabaseUrl: '',
   supabaseKey: '',
-  captcha: '0x4AAAAAAG-kkeFrRFj4y1GY'
+  captcha: '0x4AAAAAAG-kkeFrRFj4y1GY',
 };

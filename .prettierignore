@@ -1,0 +1,8 @@
+dist/
+vendor/
+node_modules/
+package-lock.json
+docs/
+assets/
+# TEMPORARY: written before Prettier was set up; formatted as they are split and tidied.
+js/app.js
