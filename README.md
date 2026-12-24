@@ -35,6 +35,7 @@ Recommendations come from everywhere: a friend's message, a reel, a Google Maps 
 - **Security in the database**: Row Level Security on every table and on the photos, including shared lists where members read each other's places but can only remove their own. The policies were tested against a real Postgres with users trying to read, join and edit what they should not.
 - **Hardened front end**: a strict Content Security Policy, no code from CDNs (libraries are vendored with pinned SHA-512 hashes), everything escaped before it reaches the DOM, and a CAPTCHA and a check against easy-to-guess passwords on username sign-up.
 - **No framework, no backend of my own**: vanilla JavaScript, HTML and CSS served as static files, with a service worker for offline use, Spanish and English, and light and dark themes.
+- **Tested and linted like a product**: native ES modules in clear layers (data and rules, outside formats, screens, cloud), strict ESLint limits on every function, and unit, end-to-end and database security tests that run in CI on every push.
 - **Done in the browser**: parsing Google Takeout exports (.zip included, with `DecompressionStream`), compressing a whole selection into a share link, creating calendar files with alarms, and working out the country of each place from map outlines.
 
 ## Features
@@ -87,7 +88,7 @@ Recommendations come from everywhere: a friend's message, a reel, a Google Maps 
 
 ## Tech stack
 
-- Vanilla JavaScript (ES2020), HTML and CSS: no framework, and no build step needed (Vercel uses a small one only to write the configuration).
+- Vanilla JavaScript (ES2022, native ES modules), HTML and CSS: no framework, no bundler and no build step needed (Vercel uses a small one only to write the configuration).
 - [Leaflet](https://leafletjs.com/) with a [MapLibre GL](https://maplibre.org/) vector basemap: [OpenFreeMap](https://openfreemap.org/) styles (Positron recoloured at runtime, or Liberty), with OpenStreetMap raster tiles as a fallback.
 - Geodata from OpenStreetMap: [Photon](https://photon.komoot.io/) for place search and [Nominatim](https://nominatim.org/) for addresses, websites and categories.
 - [Supabase](https://supabase.com/) for sign-in (Google, or a username and password), Postgres and file storage, with Row Level Security.
@@ -136,7 +137,7 @@ tests/unit/           Unit tests (node:test) for the pure modules: hours, links,
 tests/e2e/            End-to-end tests (Playwright), one file per area of the app
 tests/db/             Row Level Security tests, run on a fresh Postgres with the real schema
 tests/support/        Test helpers: a server with Vercel's headers, a fake Supabase Auth, fixtures
-.github/workflows/    CI: lint, formatting and every test on each push and pull request
+.github/workflows/    CI: lint, formatting and every test (unit, database, end to end) on each push and pull request
 ```
 
 ## Running it
@@ -154,7 +155,7 @@ npm run test:unit    # unit tests only (Node, no browser)
 npm run test:db      # Row Level Security tests (needs psql and a Postgres; PG* variables say where)
 ```
 
-The tests cover saving and editing places, filters, plans, sharing, imports and backups, the offline app, the build, the Content Security Policy (every test fails on a violation) and hostile input. The account and sync tests also need PostgREST on the test database (`POSTGREST_URL`); without it they are skipped. [The CI workflow](.github/workflows/ci.yml) runs everything against a real Postgres and PostgREST.
+The unit tests check the pure modules on their own: opening hours, Google Maps links, the CSV and zip readers, shared links (including hostile ones), password rules, sync timestamps and plan routes. The end-to-end tests cover saving and editing places, filters, plans, sharing, imports and backups, the offline app, the build, the Content Security Policy (every test fails on a violation) and hostile input. The account and sync tests also need PostgREST on the test database (`POSTGREST_URL`); without it they are skipped. [The CI workflow](.github/workflows/ci.yml) runs everything against a real Postgres and PostgREST.
 
 ## Deployment
 
