@@ -73,6 +73,7 @@ main{flex:1;position:relative}
 .lhead{display:flex;align-items:center;gap:8px;padding:12px 0;position:sticky;top:0;background:var(--bg);z-index:2}
 .lhead b{flex:1;font-family:Outfit,Inter,sans-serif;font-size:20px}
 .lhead select{width:auto;padding:8px 10px;font-size:14px;min-height:40px}
+.lhead .btn{min-height:40px;font-size:14px}
 .cards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .card{width:100%;text-align:left;display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:var(--soft)}
 .emo{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:color-mix(in srgb,var(--c) 18%,transparent)}

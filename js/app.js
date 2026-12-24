@@ -479,7 +479,7 @@ function applySide(){document.body.classList.toggle('side-off',U.side==='off');s
 function setView(v){if(!['map','list','album'].includes(v))v='map';U.view=v;syncControls();saveUI();if(v==='map')setTimeout(()=>map.invalidateSize(),0)}
 
 /* ---------- Bottom sheet & place detail ---------- */
-function openSheet(html,keepScroll){if(sheetMap){sheetMap.remove();sheetMap=null}const s=$('#sheet'),y=s.scrollTop;s.dataset.pid='';s.innerHTML='<div class="grab"></div>'+html;s.scrollTop=keepScroll?y:0;s.classList.add('on');$('#back').classList.add('on');armed=null}
+function openSheet(html,keepScroll){if(sheetMap){sheetMap.remove();sheetMap=null}const s=$('#sheet'),y=s.scrollTop;s.dataset.pid='';s.innerHTML='<div class="grab"></div>'+html;const h=s.querySelector('h1,h2');if(h){h.id=h.id||'sheet-title';s.setAttribute('aria-labelledby',h.id)}else s.removeAttribute('aria-labelledby');s.scrollTop=keepScroll?y:0;s.classList.add('on');$('#back').classList.add('on');armed=null}
 function closeSheet(){$('#sheet').classList.remove('on');$('#back').classList.remove('on')}
 $('#back').onclick=closeSheet;
 
@@ -879,10 +879,22 @@ const catFromRow=r=>({id:r.id,name:r.name,color:col(r.color),emoji:r.emoji||'ðŸ“
 const photoPath=id=>`${session.user.id}/${id}.jpg`;
 const blobToDataURL=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
 
+// Supabase answers at most a fixed number of rows per request (1000 by default), so tables are
+// read in pages, in a stable order, until the count it reports has been reached.
+async function selectAll(table,...order){
+  const rows=[];
+  for(;;){
+    let q=sb.from(table).select('*',{count:'exact'});
+    for(const c of order)q=q.order(c);
+    const {data,error,count}=await q.range(rows.length,rows.length+999);
+    if(error)throw error;
+    rows.push(...(data||[]));
+    if(!data||!data.length||rows.length>=(count??0))return rows;
+  }
+}
 async function pull(){
   const S=D.sync;
-  const [{data:cats,error:e1},{data:places,error:e2},{data:plans,error:e3}]=await Promise.all([sb.from('categories').select('*'),sb.from('places').select('*'),sb.from('plans').select('*')]);
-  if(e1||e2||e3)throw e1||e2||e3;
+  const [cats,places,plans]=await Promise.all(['categories','places','plans'].map(t=>selectAll(t,'id')));
   let catsChanged=false;
   for(const [t,rows,list,from] of [['c',cats,()=>D.cats,catFromRow],['p',places,()=>D.places,placeFromRow],['l',plans,()=>D.plans,planFromRow]]){
     for(const r of rows){
@@ -912,12 +924,15 @@ async function push(){
   }
   for(const [t,table,arr,toRow] of [['c','categories',D.cats,rowC],['p','places',D.places,rowP],['l','plans',D.plans,rowL]]){
     const live=new Set(arr.map(o=>o.id));
-    const rows=arr.map((o,i)=>[o,i]).filter(([o])=>S.pushed[t][o.id]!==sig(o)).map(([o,i])=>toRow(o,i));
+    // Signatures are taken now, before the upload: an edit made while it is on its way must
+    // still count as not pushed, or it would never be sent.
+    const changed=arr.map((o,i)=>({o,i,s:sig(o)})).filter(x=>S.pushed[t][x.o.id]!==x.s);
+    const rows=changed.map(x=>toRow(x.o,x.i));
     const gone=Object.keys(S.pushed[t]).filter(id=>!live.has(id));
     const tomb=gone.map(id=>({user_id:session.user.id,id,deleted:true,updated:now}));
     if(!rows.length&&!tomb.length)continue;
     const {error}=await sb.from(table).upsert([...rows,...tomb],{onConflict:'user_id,id'});if(error)throw error;
-    arr.forEach(o=>S.pushed[t][o.id]=sig(o));
+    for(const x of changed)S.pushed[t][x.o.id]=x.s;
     for(const id of gone)delete S.pushed[t][id];
   }
   // Then remove the cloud files of photos no place uses any more.
@@ -1726,9 +1741,8 @@ const myName=()=>{const u=session&&session.user,m=(u&&u.user_metadata)||{};retur
 const newCode=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function refreshShared(){
   if(!sb||!session)return false;
-  const [a,b,c]=await Promise.all([sb.from('shared_lists').select('*'),sb.from('shared_members').select('*'),sb.from('shared_places').select('*')]);
-  if(a.error||b.error||c.error)throw a.error||b.error||c.error;
-  SL={owner:meId(),lists:a.data||[],members:b.data||[],places:c.data||[]};saveSL();
+  const [lists,members,places]=await Promise.all([selectAll('shared_lists','id'),selectAll('shared_members','list_id','user_id'),selectAll('shared_places','list_id','id')]);
+  SL={owner:meId(),lists,members,places};saveSL();
   if(U.slist&&!slist(U.slist))delete U.slist;
   renderMap();syncControls();return true;
 }
